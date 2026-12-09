@@ -5,6 +5,7 @@ import {
   setExtraQuantity,
   type TiffinPairs,
 } from '../cart/cart'
+import { newUuid } from '@/lib/uuid'
 import type { Order, OrderDraft } from './api'
 
 /** An order's lines as a one-day cart, so the cart's editing functions can change them. */
@@ -35,11 +36,11 @@ export function checkoutKey(date: string): string {
   try {
     const existing = sessionStorage.getItem(name)
     if (existing) return existing
-    const key = crypto.randomUUID()
+    const key = newUuid()
     sessionStorage.setItem(name, key)
     return key
   } catch {
-    return crypto.randomUUID()
+    return newUuid()
   }
 }
 
