@@ -58,6 +58,7 @@ function savedMenu(
     closingAt: `${date}T06:30:00Z`,
     lateOrdersEnabled: true,
     tiffinLimit: null,
+    heldTiffins: 0,
     publishedAt: status === 'PUBLISHED' ? '2099-12-09T10:00:00Z' : null,
     orderingState: 'OPEN',
     editable: true,
@@ -74,6 +75,8 @@ function savedMenu(
         catalogueActive: true,
         itemLimit: i.itemLimit,
         available: i.available,
+        inUse: false,
+        held: 0,
       }
     }),
   }

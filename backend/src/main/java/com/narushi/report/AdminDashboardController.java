@@ -8,6 +8,8 @@ import com.narushi.customer.CustomerService.CustomerCounts;
 import com.narushi.delivery.DeliveryAreaService;
 import com.narushi.menu.MenuService;
 import com.narushi.menu.MenuService.MenuDay;
+import com.narushi.order.AdminOrderService;
+import com.narushi.order.AdminOrderService.OrdersToday;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +30,7 @@ class AdminDashboardController {
     private final MenuService menus;
     private final CatalogueService catalogue;
     private final DeliveryAreaService deliveryAreas;
+    private final AdminOrderService orders;
     private final BusinessClock clock;
 
     AdminDashboardController(
@@ -35,11 +38,13 @@ class AdminDashboardController {
             MenuService menus,
             CatalogueService catalogue,
             DeliveryAreaService deliveryAreas,
+            AdminOrderService orders,
             BusinessClock clock) {
         this.customers = customers;
         this.menus = menus;
         this.catalogue = catalogue;
         this.deliveryAreas = deliveryAreas;
+        this.orders = orders;
         this.clock = clock;
     }
 
@@ -47,6 +52,7 @@ class AdminDashboardController {
 
     record Dashboard(
             LocalDate today,
+            OrdersToday orders,
             CustomerCounts customers,
             List<MenuDay> menuDays,
             CatalogueCounts catalogue,
@@ -57,6 +63,7 @@ class AdminDashboardController {
         Map<ItemKind, Long> items = catalogue.activeCounts();
         return new Dashboard(
                 clock.today(),
+                orders.today(),
                 customers.counts(),
                 menus.serviceDays(SERVICE_DAYS),
                 new CatalogueCounts(

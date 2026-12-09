@@ -70,13 +70,12 @@ public class Menu {
     }
 
     OrderingState orderingState(Instant now) {
-        if (!now.isBefore(closingAt)) {
-            return OrderingState.CLOSED;
-        }
-        if (now.isBefore(deadlineAt)) {
-            return OrderingState.OPEN;
-        }
-        return lateOrdersEnabled ? OrderingState.LATE : OrderingState.CLOSED;
+        return OrderingState.at(now, deadlineAt, closingAt, lateOrdersEnabled);
+    }
+
+    /** The next running number for this menu's order numbers; callers hold the menu row lock. */
+    int takeOrderSeq() {
+        return nextOrderSeq++;
     }
 
     void setTimes(Instant deadline, Instant closing) {

@@ -19,6 +19,7 @@ export type PanelLink = {
  */
 export function SidePanelLayout({
   title,
+  shortTitle,
   homeTo,
   links,
   footer,
@@ -26,6 +27,8 @@ export function SidePanelLayout({
   wide = false,
 }: {
   title: string
+  /** Shown in the phone top bar, where icons leave less room. */
+  shortTitle?: string
   homeTo: string
   links: PanelLink[]
   footer: ReactNode
@@ -63,7 +66,7 @@ export function SidePanelLayout({
           to={homeTo}
           className="text-primary font-semiwide inline-flex min-h-11 min-w-0 flex-1 items-center truncate text-lg font-bold"
         >
-          {title}
+          {shortTitle ?? title}
         </Link>
         {topBarExtra}
       </header>

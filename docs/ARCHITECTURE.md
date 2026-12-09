@@ -53,9 +53,11 @@ The frontend must not connect directly to PostgreSQL or use Supabase client APIs
 ├── /pending-approval
 ├── /change-password
 ├── /cart
-├── /checkout
-├── /my-orders
-├── /my-orders/:orderId         # status, cancel, change request
+├── /checkout/:date             # one day's cart → one order
+├── /orders
+├── /orders/:orderId            # status, cancel, change request
+├── /orders/:orderId/edit       # PLACED, before the deadline
+├── /orders/:orderId/change     # change request for a CONFIRMED order
 ├── /my-bills
 ├── /my-bills/:billId           # balance, payments, UPI QR download
 ├── /notifications
@@ -65,10 +67,9 @@ The frontend must not connect directly to PostgreSQL or use Supabase client APIs
     ├── /catalogue
     ├── /menus
     ├── /menus/:date            # select catalogue items, limits, times
-    ├── /orders                 # filter by date/status/pincode; confirm, confirm all, mark delivered
-    ├── /orders/:orderId        # confirm with price change, reject, cancel
+    ├── /orders                 # by date/status/pincode/item; confirm (with price change), reject, confirm all
     ├── /change-requests
-    ├── /kitchen-summary
+    ├── /kitchen
     ├── /customers              # approval, block, password reset
     ├── /delivery-areas         # pincodes and location charges
     ├── /billing                # weekly bills, finalise, adjustments
@@ -172,7 +173,7 @@ A customer's weekly bill (Monday–Saturday) is created when their first order o
 
 - Cache app shell/static assets only; do not cache private order/bill data unsafely.
 - No offline order submission or background replay in MVP.
-- In-app notifications are rows written in the same transaction as the event they describe (confirmation, rejection, cancellation, change decision, bill finalised) and read by the customer's bell/list. Push notifications are post-MVP.
+- In-app notifications are rows written right after the transaction of the event they describe commits (confirmation, rejection, cancellation, change decision, bill finalised), in their own transaction so a failure cannot undo the event; the customer's bell polls them. Push notifications are post-MVP.
 - Use WhatsApp click-to-chat/share links for menu and bill handoff and admin messages. Automated WhatsApp Business API is post-MVP.
 
 ## 13. Environments and deployment

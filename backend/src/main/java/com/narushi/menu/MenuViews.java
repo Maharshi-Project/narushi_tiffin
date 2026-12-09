@@ -32,7 +32,9 @@ final class MenuViews {
             BigDecimal price,
             boolean catalogueActive,
             Integer itemLimit,
-            boolean available) {}
+            boolean available,
+            boolean inUse,
+            int held) {}
 
     /** {@code editable} is false once the menu date has passed. */
     record AdminMenuView(
@@ -44,6 +46,7 @@ final class MenuViews {
             Instant closingAt,
             boolean lateOrdersEnabled,
             Integer tiffinLimit,
+            int heldTiffins,
             Instant publishedAt,
             OrderingState orderingState,
             boolean editable,
@@ -68,6 +71,7 @@ final class MenuViews {
             boolean lateOrdersEnabled,
             OrderingState orderingState,
             StandardPrices standardPrices,
+            String confirmedByText,
             boolean soldOut,
             List<PublicDish> dishes,
             List<PublicBase> bases,

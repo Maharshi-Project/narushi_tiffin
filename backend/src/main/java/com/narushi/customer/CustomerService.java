@@ -9,11 +9,10 @@ import com.narushi.customer.CustomerViews.AddressView;
 import com.narushi.customer.CustomerViews.AdminCustomerView;
 import com.narushi.customer.CustomerViews.CustomerPart;
 import com.narushi.customer.CustomerViews.MeView;
-import com.narushi.delivery.DeliveryAreaRepository;
+import com.narushi.delivery.DeliveryAreaService;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -28,7 +27,7 @@ public class CustomerService {
     private final UserRepository users;
     private final CustomerRepository customers;
     private final CustomerAddressRepository addresses;
-    private final DeliveryAreaRepository deliveryAreas;
+    private final DeliveryAreaService deliveryAreas;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
 
@@ -36,7 +35,7 @@ public class CustomerService {
             UserRepository users,
             CustomerRepository customers,
             CustomerAddressRepository addresses,
-            DeliveryAreaRepository deliveryAreas,
+            DeliveryAreaService deliveryAreas,
             PasswordEncoder passwordEncoder,
             Clock clock) {
         this.users = users;
@@ -103,7 +102,7 @@ public class CustomerService {
         Map<UUID, CustomerAddress> defaultAddresses =
                 addresses.findByCustomerIdInAndDefaultAddressTrueAndArchivedAtIsNull(ids).stream()
                         .collect(Collectors.toMap(CustomerAddress::getCustomerId, Function.identity()));
-        Set<String> served = servedPincodes(defaultAddresses.values());
+        Map<String, java.math.BigDecimal> served = charges(defaultAddresses.values());
         return list.stream()
                 .map(c -> {
                     User u = usersById.get(c.getId());
@@ -117,7 +116,7 @@ public class CustomerService {
                             c.getApprovalNote(),
                             c.getCreatedAt(),
                             c.getDecidedAt(),
-                            a == null ? null : AddressView.of(a, served.contains(a.getPincode())));
+                            a == null ? null : AddressView.of(a, served.get(a.getPincode())));
                 })
                 .toList();
     }
@@ -146,9 +145,9 @@ public class CustomerService {
     @Transactional(readOnly = true)
     List<AddressView> addresses(UUID customerId) {
         List<CustomerAddress> list = addresses.findByCustomerIdAndArchivedAtIsNullOrderByCreatedAtAsc(customerId);
-        Set<String> served = servedPincodes(list);
+        Map<String, java.math.BigDecimal> served = charges(list);
         return list.stream()
-                .map(a -> AddressView.of(a, served.contains(a.getPincode())))
+                .map(a -> AddressView.of(a, served.get(a.getPincode())))
                 .toList();
     }
 
@@ -196,14 +195,69 @@ public class CustomerService {
     }
 
     private AddressView view(CustomerAddress address) {
-        return AddressView.of(address, !servedPincodes(List.of(address)).isEmpty());
+        return AddressView.of(address, charges(List.of(address)).get(address.getPincode()));
     }
 
-    private Set<String> servedPincodes(java.util.Collection<CustomerAddress> list) {
-        if (list.isEmpty()) {
-            return Set.of();
-        }
-        return deliveryAreas.findServedPincodes(
+    private Map<String, java.math.BigDecimal> charges(java.util.Collection<CustomerAddress> list) {
+        return deliveryAreas.chargesFor(
                 list.stream().map(CustomerAddress::getPincode).collect(Collectors.toSet()));
+    }
+
+    // --- For the order module --------------------------------------------------------------------------------------
+
+    /** A delivery address copied onto an order (BUSINESS_RULES §5: orders keep their own copy). */
+    public record AddressSnapshot(
+            UUID id,
+            String label,
+            String houseNumber,
+            String buildingOrSociety,
+            String locality,
+            String cityArea,
+            String pincode) {}
+
+    /** Name, mobile and code of a customer, for admin order screens. */
+    public record Contact(UUID id, String customerCode, String fullName, String mobile) {}
+
+    /** Throws unless the customer may order (BUSINESS_RULES §2: only APPROVED customers). */
+    @Transactional(readOnly = true)
+    public void requireApproved(UUID customerId) {
+        ApprovalStatus status = customers
+                .findById(customerId)
+                .map(Customer::getApprovalStatus)
+                .orElseThrow(() -> ApiException.notFound("Customer"));
+        if (status != ApprovalStatus.APPROVED) {
+            throw new ApiException(
+                    org.springframework.http.HttpStatus.FORBIDDEN,
+                    "ACCOUNT_NOT_APPROVED",
+                    status == ApprovalStatus.PENDING
+                            ? "Your account is waiting for approval"
+                            : "Your account cannot order right now. Please contact us on WhatsApp.");
+        }
+    }
+
+    /** One of the customer's own current addresses. */
+    @Transactional(readOnly = true)
+    public AddressSnapshot addressForOrder(UUID customerId, UUID addressId) {
+        CustomerAddress a = addresses
+                .findByIdAndCustomerIdAndArchivedAtIsNull(addressId, customerId)
+                .orElseThrow(() -> ApiException.invalidField("addressId", "Choose one of your delivery addresses"));
+        return new AddressSnapshot(
+                a.getId(),
+                a.getLabel(),
+                a.getHouseNumber(),
+                a.getBuildingOrSociety(),
+                a.getLocality(),
+                a.getCityArea(),
+                a.getPincode());
+    }
+
+    @Transactional(readOnly = true)
+    public Map<UUID, Contact> contacts(java.util.Collection<UUID> customerIds) {
+        Map<UUID, String> codes = customers.findAllById(customerIds).stream()
+                .collect(Collectors.toMap(Customer::getId, Customer::getCustomerCode));
+        return users.findAllById(customerIds).stream()
+                .collect(Collectors.toMap(
+                        User::getId,
+                        u -> new Contact(u.getId(), codes.get(u.getId()), u.getFullName(), u.getMobile())));
     }
 }

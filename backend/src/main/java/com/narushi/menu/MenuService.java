@@ -45,12 +45,22 @@ public class MenuService {
     private final MenuRepository menus;
     private final CatalogueService catalogue;
     private final SettingsService settings;
+    private final MenuUsage usage;
     private final BusinessClock clock;
 
-    MenuService(MenuRepository menus, CatalogueService catalogue, SettingsService settings, BusinessClock clock) {
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entityManager;
+
+    MenuService(
+            MenuRepository menus,
+            CatalogueService catalogue,
+            SettingsService settings,
+            MenuUsage usage,
+            BusinessClock clock) {
         this.menus = menus;
         this.catalogue = catalogue;
         this.settings = settings;
+        this.usage = usage;
         this.clock = clock;
     }
 
@@ -160,7 +170,20 @@ public class MenuService {
             menuItem.update(item.itemLimit(), item.available(), i);
             result.add(menuItem);
         }
-        // Milestone 3: items already used by orders may only be switched unavailable, never removed.
+        if (menu.getId() != null) {
+            Set<UUID> inUse = usage.itemsInUse(menu.getId());
+            for (MenuItem item : menu.getItems()) {
+                if (!result.contains(item) && inUse.contains(item.getId())) {
+                    String name = catalogue
+                            .findAll(List.of(item.getCatalogueItemId()))
+                            .get(item.getCatalogueItemId())
+                            .name();
+                    throw ApiException.conflict(
+                            "ITEM_IN_USE",
+                            name + " is in orders already. Switch it off for the day instead of removing it.");
+                }
+            }
+        }
         menu.getItems().retainAll(result);
         result.stream().filter(i -> !menu.getItems().contains(i)).forEach(menu.getItems()::add);
         menu.getItems().sort(Comparator.comparingInt(MenuItem::getSortOrder));
@@ -171,6 +194,8 @@ public class MenuService {
     }
 
     private AdminMenuView adminView(Menu menu, Map<UUID, CatalogueItemView> catalogueItems) {
+        Set<UUID> inUse = menu.getId() == null ? Set.of() : usage.itemsInUse(menu.getId());
+        Map<UUID, Integer> held = menu.getId() == null ? Map.of() : usage.heldByItem(menu.getId());
         List<AdminMenuItemView> items = menu.getItems().stream()
                 .map(i -> {
                     CatalogueItemView c = catalogueItems.get(i.getCatalogueItemId());
@@ -184,7 +209,9 @@ public class MenuService {
                             c.price(),
                             c.active(),
                             i.getItemLimit(),
-                            i.isAvailable());
+                            i.isAvailable(),
+                            inUse.contains(i.getId()),
+                            held.getOrDefault(i.getId(), 0));
                 })
                 .toList();
         return new AdminMenuView(
@@ -196,6 +223,7 @@ public class MenuService {
                 menu.getClosingAt(),
                 menu.isLateOrdersEnabled(),
                 menu.getTiffinLimit(),
+                menu.getId() == null ? 0 : usage.heldTiffins(menu.getId()),
                 menu.getPublishedAt(),
                 menu.orderingState(clock.now().toInstant()),
                 !menu.getMenuDate().isBefore(clock.today()),
@@ -257,13 +285,14 @@ public class MenuService {
                 .orElseThrow(() -> ApiException.notFound("Menu"));
         Map<UUID, CatalogueItemView> catalogueItems = catalogueItems(menu);
         BusinessSettings prices = settings.current();
+        Map<UUID, Integer> held = usage.heldByItem(menu.getId());
 
         List<PublicDish> dishes = new ArrayList<>();
         List<PublicBase> bases = new ArrayList<>();
         List<PublicExtra> extras = new ArrayList<>();
         for (MenuItem item : menu.getItems()) {
             CatalogueItemView c = catalogueItems.get(item.getCatalogueItemId());
-            boolean soldOut = itemSoldOut(item);
+            boolean soldOut = itemSoldOut(item, held);
             switch (c.kind()) {
                 case SABJI, DAL ->
                     dishes.add(new PublicDish(item.getId(), c.kind(), c.name(), c.description(), soldOut));
@@ -278,6 +307,7 @@ public class MenuService {
                 menu.isLateOrdersEnabled(),
                 menu.orderingState(clock.now().toInstant()),
                 new StandardPrices(prices.standardHalfPrice(), prices.standardFullPrice()),
+                prices.confirmedByText().isBlank() ? null : prices.confirmedByText(),
                 tiffinsSoldOut(menu),
                 dishes,
                 bases,
@@ -285,15 +315,81 @@ public class MenuService {
     }
 
     // --- Sold-out state (BUSINESS_RULES §8) -------------------------------------------------------------------------
-    // Orders arrive in Milestone 3, which will sum what PLACED, CONFIRMED and DELIVERED orders hold. Until then nothing
-    // is held, so only a limit of zero or a switched-off item reads as sold out.
 
     private boolean tiffinsSoldOut(Menu menu) {
-        return menu.getTiffinLimit() != null && menu.getTiffinLimit() <= 0;
+        return menu.getTiffinLimit() != null && usage.heldTiffins(menu.getId()) >= menu.getTiffinLimit();
     }
 
-    private boolean itemSoldOut(MenuItem item) {
-        return !item.isAvailable() || (item.getItemLimit() != null && item.getItemLimit() <= 0);
+    private boolean itemSoldOut(MenuItem item, Map<UUID, Integer> held) {
+        return !item.isAvailable()
+                || (item.getItemLimit() != null && held.getOrDefault(item.getId(), 0) >= item.getItemLimit());
+    }
+
+    // --- For the order module ------------------------------------------------------------------------------------
+
+    /** The menu for a date, with item details, without locking. */
+    @Transactional(readOnly = true)
+    public java.util.Optional<OrderableMenu> orderable(LocalDate date) {
+        return menus.findByMenuDate(date).map(this::toOrderable);
+    }
+
+    /** A menu by id, with item details, without locking. */
+    @Transactional(readOnly = true)
+    public OrderableMenu orderableById(UUID menuId) {
+        return menus.findById(menuId).map(this::toOrderable).orElseThrow(() -> ApiException.notFound("Menu"));
+    }
+
+    /** Locks the menu row for the rest of the caller's transaction (BUSINESS_RULES §8) and returns it. */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public OrderableMenu lockForOrdering(UUID menuId) {
+        boolean exists = !entityManager
+                .createNativeQuery("select id from menus where id = :id for update")
+                .setParameter("id", menuId)
+                .getResultList()
+                .isEmpty();
+        if (!exists) {
+            throw ApiException.notFound("Menu");
+        }
+        // Load it again now that we own the row: an earlier, unlocked read in this transaction may hold a stale copy
+        // of the order sequence, limits and items.
+        menus.findById(menuId).ifPresent(entityManager::detach);
+        return toOrderable(menus.findById(menuId).orElseThrow(() -> ApiException.notFound("Menu")));
+    }
+
+    /** The next order number for a menu the caller has locked (call lockForOrdering first): menu date + running number, e.g. 091226-017. */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public String allocateOrderNumber(UUID menuId) {
+        Menu menu = menus.findById(menuId).orElseThrow(() -> ApiException.notFound("Menu"));
+        return ORDER_DATE.format(menu.getMenuDate()) + "-%03d".formatted(menu.takeOrderSeq());
+    }
+
+    private static final DateTimeFormatter ORDER_DATE = DateTimeFormatter.ofPattern("ddMMyy");
+
+    private OrderableMenu toOrderable(Menu menu) {
+        Map<UUID, CatalogueItemView> catalogueItems = catalogueItems(menu);
+        Map<UUID, OrderableMenu.Item> items = new java.util.LinkedHashMap<>();
+        for (MenuItem item : menu.getItems()) {
+            CatalogueItemView c = catalogueItems.get(item.getCatalogueItemId());
+            items.put(
+                    item.getId(),
+                    new OrderableMenu.Item(
+                            item.getId(),
+                            c.kind(),
+                            c.name(),
+                            c.setSize(),
+                            c.price(),
+                            item.isAvailable(),
+                            item.getItemLimit()));
+        }
+        return new OrderableMenu(
+                menu.getId(),
+                menu.getMenuDate(),
+                menu.getStatus(),
+                menu.getDeadlineAt(),
+                menu.getClosingAt(),
+                menu.isLateOrdersEnabled(),
+                menu.getTiffinLimit(),
+                items);
     }
 
     // --- Helpers -------------------------------------------------------------------------------------------------

@@ -42,16 +42,16 @@ Build incrementally. Prioritize a reliable end-to-end order → confirm → deli
 ## Milestone 3 — Ordering, confirmation and capacity
 
 - [x] Tiffin builder: pair by pair, Half/Full, extras (built in Milestone 2 with the guest cart).
-- [ ] Checkout: approved customer, served pincode, server-side pricing, snapshots, idempotency, order numbers.
-- [ ] `PLACED` / `LATE_PLACED` / refused by deadline and closing time.
-- [ ] Tiffin, dish and extra limits enforced transactionally; sold-out states from held quantities (Milestone 2 shows sold out only for unavailable items and zero limits).
-- [ ] Menu builder: items used by orders can only be switched unavailable, not removed; list affected customers.
-- [ ] Admin confirm single (with tiffin price change) / confirm all (with counts popup) / reject.
-- [ ] Customer cancel/edit of unconfirmed orders; change requests for confirmed orders; admin decisions; lapse at closing time.
-- [ ] Expiry of unconfirmed orders at end of menu date (sweep + startup + read-time).
-- [ ] Kitchen summary (tiffins, pairs per dish/base, pieces).
-- [ ] In-app notifications for order events.
-- [ ] Dashboard: order counts and value, warnings for unconfirmed orders.
+- [x] Checkout: approved customer, served pincode, server-side pricing, snapshots, idempotency, order numbers.
+- [x] `PLACED` / `LATE_PLACED` / refused by deadline and closing time.
+- [x] Tiffin, dish and extra limits enforced transactionally (menu row lock; concurrency test); sold-out states from held quantities.
+- [x] Menu builder: items used by orders can only be switched unavailable, not removed; list affected customers.
+- [x] Admin confirm single (with tiffin price change) / confirm all (with counts popup) / reject.
+- [x] Customer cancel/edit of unconfirmed orders; change requests for confirmed orders; admin decisions; lapse at closing time.
+- [x] Expiry of unconfirmed orders at end of menu date (sweep + startup + read-time).
+- [x] Kitchen summary (tiffins, pairs per dish/base, pieces).
+- [x] In-app notifications for order events.
+- [x] Dashboard: order counts and value, warnings for unconfirmed orders.
 
 **Exit:** Orders flow from placement to confirmation; concurrent orders cannot oversell; kitchen totals are accurate.
 

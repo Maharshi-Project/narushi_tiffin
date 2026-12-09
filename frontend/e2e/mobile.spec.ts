@@ -2,13 +2,77 @@ import { expect, test, type Page } from '@playwright/test'
 
 // Mobile platform rules from docs/UI_UX_AND_BRANDING.md §9, checked on every device project.
 
+const order = {
+  id: 'o1',
+  orderNumber: '101226-001',
+  menuDate: '2026-12-10',
+  status: 'CONFIRMED',
+  placedAt: '2026-12-10T03:30:00Z',
+  confirmedAt: '2026-12-10T04:00:00Z',
+  deadlineAt: '2026-12-10T05:00:00Z',
+  closingAt: '2026-12-10T06:30:00Z',
+  addressId: 'ad1',
+  address: {
+    id: 'ad1',
+    label: 'Home',
+    houseNumber: 'B-402',
+    buildingOrSociety: 'Shivalik Heights Co-operative Housing Society',
+    locality: 'Satellite',
+    cityArea: 'West Ahmedabad',
+    pincode: '380015',
+  },
+  deliveryAreaName: 'Satellite',
+  locationCharge: 10,
+  total: 205,
+  note: 'Less spicy please',
+  tiffins: [
+    {
+      id: 't1',
+      size: 'FULL',
+      quantity: 2,
+      standardPrice: 90,
+      unitPrice: 85,
+      priceNote: 'Regular customer',
+      lineTotal: 170,
+      pairs: [
+        { dishId: 'sev', baseId: 'roti', dishName: 'Sev Tomato', baseName: 'Roti', baseSetSize: 4 },
+        { dishId: 'mug', baseId: 'rice', dishName: 'Mug Dal', baseName: 'Rice', baseSetSize: null },
+      ],
+    },
+  ],
+  extras: [{ menuItemId: 'jamun', name: 'Gulab Jamun', unitPrice: 15, quantity: 1, lineTotal: 15 }],
+  rejectionReason: null,
+  cancelReason: null,
+  canEdit: false,
+  canCancel: false,
+  canRequestChange: true,
+  changeRequest: null,
+}
+const contact = { id: 'c1', customerCode: 'C0007', fullName: 'Asha Patel', mobile: '+919876543210' }
+const kitchen = {
+  orders: 12,
+  tiffins: 18,
+  half: 7,
+  full: 11,
+  value: 1530,
+  dishes: [
+    { menuItemId: 'sev', name: 'Sev Tomato', pairs: 16 },
+    { menuItemId: 'mug', name: 'Mug Dal', pairs: 13 },
+  ],
+  bases: [
+    { menuItemId: 'roti', name: 'Roti', pairs: 19, pieces: 76 },
+    { menuItemId: 'rice', name: 'Rice', pairs: 10, pieces: null },
+  ],
+  extras: [{ menuItemId: 'jamun', name: 'Gulab Jamun', quantity: 6 }],
+}
+
 const customer = {
   id: 'c1',
   mobile: '+919876543210',
   fullName: 'Asha Patel',
   role: 'CUSTOMER',
   mustChangePassword: false,
-  customer: { customerCode: 'C0007', approvalStatus: 'PENDING', approvalNote: null },
+  customer: { customerCode: 'C0007', approvalStatus: 'APPROVED', approvalNote: null },
 }
 const admin = { ...customer, id: 'a1', fullName: 'Kitchen Admin', role: 'ADMIN', customer: null }
 const address = {
@@ -129,7 +193,66 @@ async function mockApi(page: Page, who: Who, withMenu = false) {
       case '/api/auth/refresh':
         return json({ code: 'SESSION_EXPIRED' }, 401)
       case '/api/me/addresses':
-        return json([address, { ...address, id: 'ad2', isDefault: false, pincodeServed: true }])
+        return json([
+          { ...address, pincodeServed: true, locationCharge: 10 },
+          { ...address, id: 'ad2', label: 'Office', isDefault: false, locationCharge: null },
+        ])
+      case '/api/orders':
+        return json([order, { ...order, id: 'o2', status: 'PLACED', menuDate: '2026-12-11' }])
+      case '/api/orders/o1':
+        return json(order)
+      case '/api/notifications':
+        return json({
+          unread: 1,
+          items: [
+            {
+              id: 'n1',
+              type: 'ORDER_CONFIRMED',
+              title: 'Order 101226-001 confirmed',
+              body: 'Your order for Thu, 10 Dec is confirmed. Total ₹205.',
+              link: '/orders/o1',
+              readAt: null,
+              createdAt: '2026-12-10T04:00:00Z',
+            },
+          ],
+        })
+      case '/api/notifications/read-all':
+        return route.fulfill({ status: 204 })
+      case '/api/admin/orders':
+        return json([
+          {
+            order: { ...order, status: 'PLACED', canRequestChange: false },
+            customer: contact,
+            history: [],
+          },
+          {
+            order: { ...order, id: 'o3', status: 'LATE_PLACED', orderNumber: '101226-014' },
+            customer: contact,
+            history: [],
+          },
+        ])
+      case `/api/admin/menus/${menuDate}/kitchen-summary`:
+        return json(kitchen)
+      case '/api/admin/change-requests':
+        return json([
+          {
+            request: {
+              id: 'r1',
+              kind: 'EDIT',
+              status: 'PENDING',
+              proposed: {
+                addressId: 'ad1',
+                note: null,
+                tiffins: [{ size: 'HALF', quantity: 3, pairs: [order.tiffins[0]!.pairs[0]] }],
+                extras: [],
+              },
+              requestedAt: '2026-12-10T04:10:00Z',
+              decidedAt: null,
+              note: null,
+            },
+            order: { order, customer: contact, history: [] },
+          },
+        ])
       case '/api/public/menus':
         return json(
           url.searchParams.get('empty')
@@ -143,6 +266,14 @@ async function mockApi(page: Page, who: Who, withMenu = false) {
       case '/api/admin/dashboard':
         return json({
           today: menuDate,
+          orders: {
+            unconfirmed: 4,
+            confirmed: 12,
+            tiffins: 18,
+            value: 1530,
+            pastDeadline: true,
+            pendingChanges: 1,
+          },
           customers: { pending: 3, pendingNewPincode: 1, approved: 42, blocked: 1 },
           menuDays: [
             { date: menuDate, status: 'PUBLISHED', orderingState: 'OPEN', itemCount: 6 },
@@ -209,8 +340,16 @@ const pages: { path: string; who: Who; heading: string }[] = [
   { path: '/signup', who: 'guest', heading: 'Create your account' },
   { path: '/', who: 'customer', heading: 'Narushi Tiffin Service' },
   { path: '/account', who: 'customer', heading: 'My account' },
+  { path: '/orders', who: 'customer', heading: 'My orders' },
+  { path: '/orders/o1', who: 'customer', heading: 'Thursday, 10 December' },
+  { path: '/orders/o1/change', who: 'customer', heading: 'Ask to change order 101226-001' },
+  { path: `/checkout/${menuDate}`, who: 'customer', heading: 'Checkout' },
+  { path: '/notifications', who: 'customer', heading: 'Notifications' },
   { path: '/change-password', who: 'customer', heading: 'Set a new password' },
   { path: '/admin', who: 'admin', heading: 'Dashboard' },
+  { path: '/admin/orders?date=2026-12-10', who: 'admin', heading: 'Orders' },
+  { path: '/admin/kitchen?date=2026-12-10', who: 'admin', heading: 'Kitchen' },
+  { path: '/admin/change-requests', who: 'admin', heading: 'Change requests' },
   { path: '/admin/menus', who: 'admin', heading: 'Menus' },
   { path: `/admin/menus/${menuDate}`, who: 'admin', heading: 'Menu for Thursday, 10 December' },
   { path: '/admin/catalogue', who: 'admin', heading: 'Catalogue' },
@@ -226,6 +365,22 @@ for (const { path, who, heading } of pages) {
   test.describe(`${path} as ${who}`, () => {
     test.beforeEach(async ({ page }) => {
       await mockApi(page, who)
+      if (who === 'customer') {
+        // A saved cart, so checkout shows its full form.
+        await page.addInitScript((date) => {
+          const cart = {
+            menus: {
+              [date]: {
+                tiffins: [
+                  { key: 'sev+roti', pairs: [{ dishId: 'sev', baseId: 'roti' }], quantity: 2 },
+                ],
+                extras: [{ extraId: 'jamun', quantity: 1 }],
+              },
+            },
+          }
+          localStorage.setItem('nt-cart-v1', JSON.stringify(cart))
+        }, menuDate)
+      }
       await page.goto(path)
       await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible()
     })

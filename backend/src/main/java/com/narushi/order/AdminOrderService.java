@@ -1,0 +1,466 @@
+package com.narushi.order;
+
+import com.narushi.common.ApiException;
+import com.narushi.common.BusinessClock;
+import com.narushi.customer.CustomerService;
+import com.narushi.customer.CustomerService.Contact;
+import com.narushi.menu.MenuService;
+import com.narushi.menu.OrderableMenu;
+import com.narushi.notification.NotificationService;
+import com.narushi.notification.NotificationType;
+import com.narushi.order.OrderRequests.PriceChange;
+import com.narushi.order.OrderViews.AdminChangeRequestView;
+import com.narushi.order.OrderViews.AdminOrderView;
+import com.narushi.order.OrderViews.BaseCount;
+import com.narushi.order.OrderViews.ConfirmAllPreview;
+import com.narushi.order.OrderViews.DishCount;
+import com.narushi.order.OrderViews.ExtraCount;
+import com.narushi.order.OrderViews.HistoryView;
+import com.narushi.order.OrderViews.KitchenSummary;
+import com.narushi.order.OrderViews.OrderView;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** The admin's order work (BUSINESS_RULES §7, §9, ADR 0007): confirm, reject, change requests, kitchen summary. */
+@Service
+public class AdminOrderService {
+
+    private final OrderRepository orders;
+    private final ChangeRequestRepository changeRequests;
+    private final StatusHistoryRepository history;
+    private final MenuService menus;
+    private final CustomerService customers;
+    private final OrderPricer pricer;
+    private final OrderCapacity capacity;
+    private final OrderViewMapper views;
+    private final OrderSweeper sweeper;
+    private final NotificationService notifications;
+    private final BusinessClock clock;
+
+    AdminOrderService(
+            OrderRepository orders,
+            ChangeRequestRepository changeRequests,
+            StatusHistoryRepository history,
+            MenuService menus,
+            CustomerService customers,
+            OrderPricer pricer,
+            OrderCapacity capacity,
+            OrderViewMapper views,
+            OrderSweeper sweeper,
+            NotificationService notifications,
+            BusinessClock clock) {
+        this.orders = orders;
+        this.changeRequests = changeRequests;
+        this.history = history;
+        this.menus = menus;
+        this.customers = customers;
+        this.pricer = pricer;
+        this.capacity = capacity;
+        this.views = views;
+        this.sweeper = sweeper;
+        this.notifications = notifications;
+        this.clock = clock;
+    }
+
+    // --- Reading -------------------------------------------------------------------------------------------------
+
+    /** Orders of one menu, optionally by status, pincode or a menu item they contain. */
+    @Transactional(readOnly = true)
+    List<AdminOrderView> list(LocalDate date, Collection<OrderStatus> statuses, String pincode, UUID menuItemId) {
+        sweeper.sweepIfDue();
+        OrderableMenu menu = menu(date);
+        Set<OrderStatus> wanted =
+                statuses == null || statuses.isEmpty() ? Set.of(OrderStatus.values()) : Set.copyOf(statuses);
+        List<CustomerOrder> found = orders.findByMenuIdAndStatusInOrderByPlacedAtAsc(menu.id(), wanted).stream()
+                .filter(o -> pincode == null
+                        || pincode.isBlank()
+                        || o.getDeliveryPincode().equals(pincode.strip()))
+                .filter(o -> menuItemId == null || uses(o, menuItemId))
+                .toList();
+        return adminViews(found, false);
+    }
+
+    @Transactional(readOnly = true)
+    AdminOrderView get(UUID orderId) {
+        sweeper.sweepIfDue();
+        return adminViews(List.of(order(orderId)), true).getFirst();
+    }
+
+    // --- Confirming and rejecting ----------------------------------------------------------------------------------
+
+    /**
+     * Confirms one order, optionally at a different price per tiffin line (extras keep their price). A LATE_PLACED
+     * order holds nothing yet, so it is checked against the limits under the menu lock first.
+     */
+    @Transactional
+    AdminOrderView confirm(UUID orderId, UUID adminId, List<PriceChange> prices) {
+        sweeper.sweepIfDue();
+        CustomerOrder order = order(orderId);
+        requireUnconfirmed(order);
+        OrderableMenu menu = menus.lockForOrdering(order.getMenuId());
+        if (order.getStatus() == OrderStatus.LATE_PLACED) {
+            capacity.check(menu, Demand.of(order), order.getId());
+        }
+        List<String> changes = new ArrayList<>();
+        for (PriceChange change : prices == null ? List.<PriceChange>of() : prices) {
+            OrderTiffin tiffin = order.getTiffins().stream()
+                    .filter(t -> t.getId().equals(change.tiffinId()))
+                    .findFirst()
+                    .orElseThrow(() -> ApiException.invalidField("prices", "That tiffin is not on this order"));
+            if (tiffin.getUnitPrice().compareTo(change.unitPrice()) != 0) {
+                changes.add("%s ×%d: %s → %s%s"
+                        .formatted(
+                                tiffin.getSize() == TiffinSize.HALF ? "Half" : "Full",
+                                tiffin.getQuantity(),
+                                Texts.money(tiffin.getUnitPrice()),
+                                Texts.money(change.unitPrice()),
+                                change.note() == null || change.note().isBlank()
+                                        ? ""
+                                        : " (" + change.note().strip() + ")"));
+                tiffin.changePrice(change.unitPrice(), change.note());
+            }
+        }
+        order.recalculateTotal();
+        confirm(order, menu, adminId, changes.isEmpty() ? null : "Price changed: " + String.join("; ", changes));
+        return adminViews(List.of(order), true).getFirst();
+    }
+
+    /** What "Confirm all" would confirm: every PLACED order of the menu, with kitchen counts for the popup. */
+    @Transactional(readOnly = true)
+    ConfirmAllPreview confirmAllPreview(LocalDate date) {
+        sweeper.sweepIfDue();
+        List<CustomerOrder> placed =
+                orders.findByMenuIdAndStatusInOrderByPlacedAtAsc(menu(date).id(), Set.of(OrderStatus.PLACED));
+        return new ConfirmAllPreview(placed.stream().map(CustomerOrder::getId).toList(), summarise(placed));
+    }
+
+    /**
+     * Confirms the orders shown in the popup at their current prices: only those still PLACED on this menu, so an order
+     * placed or cancelled after the popup opened is left alone. LATE_PLACED orders are confirmed one by one.
+     */
+    @Transactional
+    int confirmAll(LocalDate date, UUID adminId, List<UUID> orderIds) {
+        sweeper.sweepIfDue();
+        OrderableMenu menu = menu(date);
+        int confirmed = 0;
+        for (CustomerOrder order : orders.findAllById(orderIds)) {
+            if (order.getMenuId().equals(menu.id()) && order.getStatus() == OrderStatus.PLACED) {
+                confirm(order, menu, adminId, "Confirmed with Confirm all");
+                confirmed++;
+            }
+        }
+        return confirmed;
+    }
+
+    @Transactional
+    AdminOrderView reject(UUID orderId, UUID adminId, String reason) {
+        sweeper.sweepIfDue();
+        CustomerOrder order = order(orderId);
+        requireUnconfirmed(order);
+        OrderableMenu menu = menus.orderableById(order.getMenuId());
+        Instant now = now();
+        OrderStatus from = order.getStatus();
+        order.reject(adminId, reason, now);
+        history.save(new OrderStatusHistory(
+                order.getId(), from, OrderStatus.REJECTED, adminId, order.getRejectionReason(), now));
+        notifications.notify(
+                order.getCustomerId(),
+                NotificationType.ORDER_REJECTED,
+                "Order " + order.getOrderNumber() + " not accepted",
+                "Sorry, we could not accept your order for " + Texts.day(menu.date()) + "."
+                        + (order.getRejectionReason() == null ? "" : " Reason: " + order.getRejectionReason()),
+                link(order));
+        return adminViews(List.of(order), true).getFirst();
+    }
+
+    private void confirm(CustomerOrder order, OrderableMenu menu, UUID adminId, String note) {
+        Instant now = now();
+        OrderStatus from = order.getStatus();
+        order.confirm(adminId, now);
+        history.save(new OrderStatusHistory(order.getId(), from, OrderStatus.CONFIRMED, adminId, note, now));
+        notifications.notify(
+                order.getCustomerId(),
+                NotificationType.ORDER_CONFIRMED,
+                "Order " + order.getOrderNumber() + " confirmed",
+                "Your order for " + Texts.day(menu.date()) + " is confirmed. Total "
+                        + Texts.money(order.getTotalAmount()) + ".",
+                link(order));
+    }
+
+    // --- Change requests -------------------------------------------------------------------------------------------
+
+    @Transactional(readOnly = true)
+    List<AdminChangeRequestView> pendingChangeRequests() {
+        sweeper.sweepIfDue();
+        List<OrderChangeRequest> pending =
+                changeRequests.findByStatusOrderByRequestedAtAsc(ChangeRequestStatus.PENDING);
+        Map<UUID, CustomerOrder> byId =
+                orders
+                        .findAllById(pending.stream()
+                                .map(OrderChangeRequest::getOrderId)
+                                .toList())
+                        .stream()
+                        .collect(Collectors.toMap(CustomerOrder::getId, o -> o));
+        Map<UUID, AdminOrderView> orderViews = adminViews(List.copyOf(byId.values()), false).stream()
+                .collect(Collectors.toMap(v -> v.order().id(), v -> v));
+        Map<UUID, OrderableMenu> menuCache = new HashMap<>();
+        return pending.stream()
+                .map(r -> {
+                    CustomerOrder o = byId.get(r.getOrderId());
+                    OrderableMenu menu = menuCache.computeIfAbsent(o.getMenuId(), menus::orderableById);
+                    return new AdminChangeRequestView(views.changeRequestView(r, menu), orderViews.get(o.getId()));
+                })
+                .toList();
+    }
+
+    /**
+     * Approves or rejects a pending request. An approved cancellation cancels the order; an approved edit replaces its
+     * lines at current prices after checking the limits again under the menu lock. Requests lapse at closing time.
+     */
+    @Transactional
+    AdminOrderView decideChange(UUID requestId, boolean approve, UUID adminId, String note) {
+        sweeper.sweepIfDue();
+        OrderChangeRequest request =
+                changeRequests.findById(requestId).orElseThrow(() -> ApiException.notFound("Change request"));
+        if (request.getStatus() != ChangeRequestStatus.PENDING) {
+            throw ApiException.conflict(
+                    "CHANGE_NOT_PENDING",
+                    request.getStatus() == ChangeRequestStatus.LAPSED
+                            ? "This request lapsed at closing time."
+                            : "This request has already been decided.");
+        }
+        CustomerOrder order = order(request.getOrderId());
+        OrderableMenu menu = menus.lockForOrdering(order.getMenuId());
+        Instant now = now();
+        String what = request.getKind() == ChangeRequestKind.CANCEL ? "cancellation" : "change";
+
+        if (!approve) {
+            request.decide(ChangeRequestStatus.REJECTED, adminId, note, now);
+            history.save(new OrderStatusHistory(
+                    order.getId(),
+                    order.getStatus(),
+                    order.getStatus(),
+                    adminId,
+                    "Requested " + what + " not approved" + (request.getNote() == null ? "" : ": " + request.getNote()),
+                    now));
+            notifications.notify(
+                    order.getCustomerId(),
+                    NotificationType.CHANGE_REJECTED,
+                    "Requested " + what + " not approved",
+                    "Order " + order.getOrderNumber() + " for " + Texts.day(menu.date()) + " stays as it was."
+                            + (request.getNote() == null ? "" : " " + request.getNote()),
+                    link(order));
+            return adminViews(List.of(order), true).getFirst();
+        }
+
+        if (order.getStatus() != OrderStatus.CONFIRMED) {
+            throw ApiException.conflict("ORDER_NOT_CONFIRMED", "This order is no longer confirmed.");
+        }
+        if (request.getKind() == ChangeRequestKind.CANCEL) {
+            order.cancel(order.getCustomerId(), "Cancelled at the customer's request", now);
+            history.save(new OrderStatusHistory(
+                    order.getId(),
+                    OrderStatus.CONFIRMED,
+                    OrderStatus.CANCELLED,
+                    adminId,
+                    "Cancellation request approved",
+                    now));
+        } else {
+            OrderDraft draft = views.draft(request);
+            PricedOrder priced = pricer.price(order.getCustomerId(), menu, draft);
+            capacity.check(menu, priced.demand(), order.getId());
+            order.apply(priced, draft.note());
+            history.save(new OrderStatusHistory(
+                    order.getId(),
+                    OrderStatus.CONFIRMED,
+                    OrderStatus.CONFIRMED,
+                    adminId,
+                    "Change request approved. New total " + Texts.money(order.getTotalAmount()),
+                    now));
+        }
+        request.decide(ChangeRequestStatus.APPROVED, adminId, note, now);
+        notifications.notify(
+                order.getCustomerId(),
+                NotificationType.CHANGE_APPROVED,
+                "Requested " + what + " approved",
+                request.getKind() == ChangeRequestKind.CANCEL
+                        ? "Order " + order.getOrderNumber() + " for " + Texts.day(menu.date()) + " is cancelled."
+                        : "Order " + order.getOrderNumber() + " for " + Texts.day(menu.date()) + " is updated. Total "
+                                + Texts.money(order.getTotalAmount()) + ".",
+                link(order));
+        return adminViews(List.of(order), true).getFirst();
+    }
+
+    // --- Kitchen and dashboard -------------------------------------------------------------------------------------
+
+    /** What to cook for a menu: confirmed and delivered orders (BUSINESS_RULES §9). */
+    @Transactional(readOnly = true)
+    KitchenSummary kitchenSummary(LocalDate date) {
+        sweeper.sweepIfDue();
+        return summarise(
+                orders.findByMenuIdAndStatusInOrderByPlacedAtAsc(menu(date).id(), OrderStatus.KITCHEN));
+    }
+
+    /** Today's orders for the admin dashboard. */
+    public record OrdersToday(
+            int unconfirmed, int confirmed, int tiffins, BigDecimal value, boolean pastDeadline, long pendingChanges) {}
+
+    @Transactional(readOnly = true)
+    public OrdersToday today() {
+        sweeper.sweepIfDue();
+        long pendingChanges = changeRequests.countByStatus(ChangeRequestStatus.PENDING);
+        return menus.orderable(clock.today())
+                .map(menu -> {
+                    List<CustomerOrder> list = orders.findByMenuIdAndStatusInOrderByPlacedAtAsc(
+                            menu.id(),
+                            Set.of(
+                                    OrderStatus.PLACED,
+                                    OrderStatus.LATE_PLACED,
+                                    OrderStatus.CONFIRMED,
+                                    OrderStatus.DELIVERED));
+                    int unconfirmed = (int) list.stream()
+                            .filter(o -> o.getStatus().unconfirmed())
+                            .count();
+                    List<CustomerOrder> kitchen = list.stream()
+                            .filter(o -> OrderStatus.KITCHEN.contains(o.getStatus()))
+                            .toList();
+                    return new OrdersToday(
+                            unconfirmed,
+                            kitchen.size(),
+                            kitchen.stream()
+                                    .mapToInt(CustomerOrder::tiffinCount)
+                                    .sum(),
+                            kitchen.stream()
+                                    .map(CustomerOrder::getTotalAmount)
+                                    .reduce(BigDecimal.ZERO, BigDecimal::add),
+                            !now().isBefore(menu.deadlineAt()),
+                            pendingChanges);
+                })
+                .orElse(new OrdersToday(0, 0, 0, BigDecimal.ZERO, false, pendingChanges));
+    }
+
+    static KitchenSummary summarise(List<CustomerOrder> list) {
+        int half = 0;
+        int full = 0;
+        BigDecimal value = BigDecimal.ZERO;
+        Map<UUID, DishCount> dishes = new LinkedHashMap<>();
+        Map<UUID, BaseCount> bases = new LinkedHashMap<>();
+        Map<UUID, ExtraCount> extras = new LinkedHashMap<>();
+        for (CustomerOrder o : list) {
+            value = value.add(o.getTotalAmount());
+            for (OrderTiffin t : o.getTiffins()) {
+                int q = t.getQuantity();
+                if (t.getSize() == TiffinSize.HALF) {
+                    half += q;
+                } else {
+                    full += q;
+                }
+                for (OrderTiffinPair p : t.getPairs()) {
+                    dishes.merge(
+                            p.getDishMenuItemId(),
+                            new DishCount(p.getDishMenuItemId(), p.getDishName(), q),
+                            (a, b) -> new DishCount(a.menuItemId(), a.name(), a.pairs() + b.pairs()));
+                    Integer pieces = p.getBaseSetSize() == null ? null : p.getBaseSetSize() * q;
+                    bases.merge(
+                            p.getBaseMenuItemId(),
+                            new BaseCount(p.getBaseMenuItemId(), p.getBaseName(), q, pieces),
+                            (a, b) -> new BaseCount(
+                                    a.menuItemId(),
+                                    a.name(),
+                                    a.pairs() + b.pairs(),
+                                    a.pieces() == null && b.pieces() == null
+                                            ? null
+                                            : (a.pieces() == null ? 0 : a.pieces())
+                                                    + (b.pieces() == null ? 0 : b.pieces())));
+                }
+            }
+            for (OrderExtra e : o.getExtras()) {
+                extras.merge(
+                        e.getMenuItemId(),
+                        new ExtraCount(e.getMenuItemId(), e.getName(), e.getQuantity()),
+                        (a, b) -> new ExtraCount(a.menuItemId(), a.name(), a.quantity() + b.quantity()));
+            }
+        }
+        return new KitchenSummary(
+                list.size(),
+                half + full,
+                half,
+                full,
+                value,
+                dishes.values().stream()
+                        .sorted(Comparator.comparingInt(DishCount::pairs).reversed())
+                        .toList(),
+                bases.values().stream()
+                        .sorted(Comparator.comparingInt(BaseCount::pairs).reversed())
+                        .toList(),
+                extras.values().stream()
+                        .sorted(Comparator.comparingInt(ExtraCount::quantity).reversed())
+                        .toList());
+    }
+
+    // --- Helpers -------------------------------------------------------------------------------------------------
+
+    private List<AdminOrderView> adminViews(List<CustomerOrder> list, boolean withHistory) {
+        Instant now = now();
+        List<OrderView> orderViews = views.views(list, now);
+        Map<UUID, Contact> contacts = customers.contacts(
+                list.stream().map(CustomerOrder::getCustomerId).collect(Collectors.toSet()));
+        List<AdminOrderView> result = new ArrayList<>();
+        for (int i = 0; i < list.size(); i++) {
+            CustomerOrder o = list.get(i);
+            List<HistoryView> steps = withHistory
+                    ? history.findByOrderIdOrderByCreatedAtAsc(o.getId()).stream()
+                            .map(h ->
+                                    new HistoryView(h.getOldStatus(), h.getNewStatus(), h.getNote(), h.getCreatedAt()))
+                            .toList()
+                    : List.of();
+            result.add(new AdminOrderView(orderViews.get(i), contacts.get(o.getCustomerId()), steps));
+        }
+        return result;
+    }
+
+    private static boolean uses(CustomerOrder o, UUID menuItemId) {
+        return o.getExtras().stream().anyMatch(e -> e.getMenuItemId().equals(menuItemId))
+                || o.getTiffins().stream()
+                        .flatMap(t -> t.getPairs().stream())
+                        .anyMatch(p -> p.getDishMenuItemId().equals(menuItemId)
+                                || p.getBaseMenuItemId().equals(menuItemId));
+    }
+
+    private void requireUnconfirmed(CustomerOrder order) {
+        if (!order.getStatus().unconfirmed()) {
+            throw ApiException.conflict(
+                    "ORDER_NOT_UNCONFIRMED",
+                    "This order is " + order.getStatus().name().toLowerCase().replace('_', ' ') + " already.");
+        }
+    }
+
+    private OrderableMenu menu(LocalDate date) {
+        return menus.orderable(date).orElseThrow(() -> ApiException.notFound("Menu"));
+    }
+
+    private CustomerOrder order(UUID orderId) {
+        return orders.findById(orderId).orElseThrow(() -> ApiException.notFound("Order"));
+    }
+
+    private static String link(CustomerOrder order) {
+        return "/orders/" + order.getId();
+    }
+
+    private Instant now() {
+        return clock.now().toInstant();
+    }
+}

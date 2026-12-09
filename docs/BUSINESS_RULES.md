@@ -91,6 +91,15 @@ Customer edits and cancellations:
 - An edit or cancellation of a `CONFIRMED` order becomes a **change request**, which customers can send only before the deadline. The confirmed order stands unchanged until the admin approves; rejecting leaves it unchanged. A request still pending at closing time **lapses**. At most one pending change request per order.
 - After the deadline, only the admin can cancel a confirmed or delivered order (reason required).
 
+Decisions taken while building (Milestone 3):
+- Only `PLACED` orders can be edited, and only before the deadline; edits are re-priced and re-checked against limits.
+- Approving an edit change request re-prices the order at the current standard price + location charge. A price the admin set at confirmation is replaced; the admin can add a bill adjustment if needed.
+- **Confirm all** confirms exactly the orders listed in its popup; an order placed or cancelled after the popup opened is left alone.
+- With late orders switched off, a submission after the deadline is refused with "Orders for this day closed at …".
+- Unconfirmed orders expire at midnight (Asia/Kolkata) after their menu date.
+- A blocked or rejected customer's existing orders stand; they can still cancel unconfirmed ones but cannot place, edit or request changes.
+- Admins always land on the dashboard after logging in.
+
 Every status transition must be authorised and atomic, update `updated_at`, and append status history. Orders are never deleted.
 
 ## 8. Capacity and sold-out
@@ -140,7 +149,7 @@ The confirm-all popup shows the same counts for the orders about to be confirmed
 - The checkout success screen tells the customer when orders are usually confirmed (configurable, e.g. "by 11:00").
 - The admin order list shows customer name and phone with a WhatsApp button and prefilled text for rejections and cancellations.
 - Push notifications and automated WhatsApp Business API are post-MVP.
-- Notification failure must not undo a committed order, confirmation, bill or payment.
+- Notification failure must not undo a committed order, confirmation, bill or payment: notifications are written after the business transaction commits, in their own transaction.
 
 ## 13. Numbering
 

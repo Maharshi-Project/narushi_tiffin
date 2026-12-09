@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { Stepper } from '@/components/ui/Stepper'
 import { formatMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { addTiffin, type Pair, type TiffinPairs, updateCart } from '../cart/cart'
+import type { Pair, TiffinPairs } from '../cart/cart'
 import type { PublicBase, PublicDish, PublicMenu } from './api'
 
 type Draft = { dishId?: string; baseId?: string }
@@ -141,7 +141,16 @@ function Choices<T extends { id: string; name: string; soldOut: boolean }>({
  * Builds one tiffin as a stack of steel tiers, one tier per pair (BUSINESS_RULES §4): a dish + a base fills a tier,
  * a second tier turns a Half into a Full, and there is never a third.
  */
-export function TiffinBuilder({ menu }: { menu: PublicMenu }) {
+export function TiffinBuilder({
+  menu,
+  onAdd,
+  addedText,
+}: {
+  menu: PublicMenu
+  /** Where finished tiffins go: the cart, or an order being edited. */
+  onAdd: (pairs: TiffinPairs, quantity: number) => void
+  addedText?: string
+}) {
   const { t } = useTranslation()
   const [pairs, setPairs] = useState<Draft[]>([{}])
   const [active, setActive] = useState(0)
@@ -161,7 +170,7 @@ export function TiffinBuilder({ menu }: { menu: PublicMenu }) {
 
   const add = () => {
     if (!ready) return
-    updateCart((cart) => addTiffin(cart, menu.date, pairs as TiffinPairs, quantity))
+    onAdd(pairs as TiffinPairs, quantity)
     setPairs([{}])
     setActive(0)
     setQuantity(1)
@@ -289,7 +298,7 @@ export function TiffinBuilder({ menu }: { menu: PublicMenu }) {
             <Button width="full" disabled={!ready} onClick={add}>
               {full ? t('builder.addFull') : t('builder.addHalf')}
             </Button>
-            {added && <Alert tone="success">{t('builder.added')}</Alert>}
+            {added && <Alert tone="success">{addedText ?? t('builder.added')}</Alert>}
           </div>
         </div>
       </div>

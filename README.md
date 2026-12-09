@@ -72,7 +72,7 @@ cd frontend && npm install && npm run dev
 
 Local admin login: mobile `99999 99999`, password `admin-local-only` (you will be asked to set a new password). These come from `backend/src/main/resources/application-local.yml` and exist only locally.
 
-To see a menu end to end: as the admin, add your pincodes under **Delivery areas**, add dishes, bases and extras under **Catalogue**, then open a day under **Menus**, pick items and **Publish**. The home page (logged out) then shows that menu with the tiffin builder and cart.
+To see a menu end to end: as the admin, add your pincodes under **Delivery areas**, add dishes, bases and extras under **Catalogue**, then open a day under **Menus**, pick items and **Publish**. The home page (logged out) then shows that menu with the tiffin builder and cart. To order, sign up as a customer, approve them in **Customers** (their pincode must be a delivery area), check out from the cart, then confirm the order under **Orders**; **Kitchen** shows what to cook.
 
 **On your phone:** run the frontend with `npm run dev -- --host` and open `http://<your-mac-ip>:5173` on the same Wi-Fi (`ipconfig getifaddr en0` shows the IP). API calls go through the dev server, so nothing else needs configuring. Installing to the home screen needs HTTPS, so test that after deployment.
 

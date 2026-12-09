@@ -36,28 +36,27 @@ export type SignupInput = {
 
 export const meQueryKey = ['me'] as const
 
-/** The signed-in person, or null when logged out. */
-export function useMe() {
-  return useQuery({
-    queryKey: meQueryKey,
-    queryFn: async () => {
-      try {
-        return await apiFetch<Me>('/api/me')
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 401) return null
-        throw error
-      }
-    },
-    staleTime: 60_000,
-  })
+async function fetchMe(): Promise<Me | null> {
+  try {
+    return await apiFetch<Me>('/api/me')
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) return null
+    throw error
+  }
 }
 
+/** The signed-in person, or null when logged out. */
+export function useMe() {
+  return useQuery({ queryKey: meQueryKey, queryFn: fetchMe, staleTime: 60_000 })
+}
+
+/** Runs a login/signup/password call, then reloads who is signed in and returns them (to decide where to go). */
 function useSessionMutation<T>(fn: (input: T) => Promise<unknown>) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: fn,
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: meQueryKey })
+    mutationFn: async (input: T) => {
+      await fn(input)
+      return queryClient.fetchQuery({ queryKey: meQueryKey, queryFn: fetchMe, staleTime: 0 })
     },
   })
 }

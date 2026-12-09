@@ -38,6 +38,8 @@ export type PublicMenu = {
   lateOrdersEnabled: boolean
   orderingState: OrderingState
   standardPrices: { half: number; full: number }
+  /** e.g. "11:00": shown after checkout as "Orders are confirmed by 11:00". */
+  confirmedByText: string | null
   soldOut: boolean
   dishes: PublicDish[]
   bases: PublicBase[]
@@ -87,6 +89,10 @@ export type AdminMenuItem = {
   catalogueActive: boolean
   itemLimit: number | null
   available: boolean
+  /** Used by at least one order: can be switched off but not removed. */
+  inUse: boolean
+  /** Pairs (dishes) or quantity (extras) held by placed, confirmed and delivered orders. */
+  held: number
 }
 
 export type AdminMenu = {
@@ -98,6 +104,7 @@ export type AdminMenu = {
   closingAt: string
   lateOrdersEnabled: boolean
   tiffinLimit: number | null
+  heldTiffins: number
   publishedAt: string | null
   orderingState: OrderingState
   editable: boolean

@@ -79,7 +79,13 @@ class SecurityConfig {
                         .permitAll()
                         .requestMatchers("/api/admin/**")
                         .hasRole(Role.ADMIN.name())
-                        .requestMatchers("/api/me/addresses/**", "/api/me/addresses")
+                        .requestMatchers(
+                                "/api/me/addresses/**",
+                                "/api/me/addresses",
+                                "/api/orders/**",
+                                "/api/orders",
+                                "/api/notifications/**",
+                                "/api/notifications")
                         .hasRole(Role.CUSTOMER.name())
                         .anyRequest()
                         .authenticated());

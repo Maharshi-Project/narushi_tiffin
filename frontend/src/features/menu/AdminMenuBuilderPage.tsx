@@ -36,6 +36,10 @@ type Row = {
   catalogueActive: boolean
   itemLimit: string
   available: boolean
+  /** Used by orders: may be switched off but not removed. */
+  inUse: boolean
+  held: number
+  menuItemId: string | null
 }
 
 type Draft = {
@@ -58,6 +62,9 @@ const rowFromMenuItem = (i: AdminMenu['items'][number]): Row => ({
   catalogueActive: i.catalogueActive,
   itemLimit: i.itemLimit?.toString() ?? '',
   available: i.available,
+  inUse: i.inUse,
+  held: i.held,
+  menuItemId: i.id,
 })
 
 const rowFromCatalogue = (i: CatalogueItem): Row => ({
@@ -69,6 +76,9 @@ const rowFromCatalogue = (i: CatalogueItem): Row => ({
   catalogueActive: i.active,
   itemLimit: '',
   available: true,
+  inUse: false,
+  held: 0,
+  menuItemId: null,
 })
 
 const draftSchema = z
@@ -216,7 +226,13 @@ function MenuBuilder({
     if (!copySource) return
     try {
       const source = await fetchAdminMenu(copySource)
-      change({ rows: byKind(source.items.filter((i) => i.catalogueActive).map(rowFromMenuItem)) })
+      change({
+        rows: byKind(
+          source.items
+            .filter((i) => i.catalogueActive)
+            .map((i) => ({ ...rowFromMenuItem(i), inUse: false, held: 0, menuItemId: null })),
+        ),
+      })
     } catch (e) {
       showApiError(e)
     }
@@ -289,7 +305,16 @@ function MenuBuilder({
           </div>
           <TextField
             label={t('admin.menus.tiffinLimit')}
-            hint={t('admin.menus.tiffinLimitHint')}
+            hint={
+              menu && menu.heldTiffins > 0
+                ? draft.tiffinLimit
+                  ? t('admin.menus.tiffinsHeld', {
+                      held: menu.heldTiffins,
+                      limit: draft.tiffinLimit,
+                    })
+                  : t('admin.menus.tiffinsHeldNoLimit', { held: menu.heldTiffins })
+                : t('admin.menus.tiffinLimitHint')
+            }
             inputMode="numeric"
             value={draft.tiffinLimit}
             error={errors.tiffinLimit && tr(errors.tiffinLimit)}
@@ -342,6 +367,14 @@ function MenuBuilder({
                       {row.price != null && (
                         <span className="text-muted">{formatMoney(row.price)}</span>
                       )}
+                      {row.inUse && <Badge tone="success">{t('admin.menus.inUse')}</Badge>}
+                      {row.kind !== 'BASE' && row.menuItemId && (row.held > 0 || row.itemLimit) && (
+                        <span className="text-muted">
+                          {row.itemLimit
+                            ? t('admin.menus.held', { held: row.held, limit: row.itemLimit })
+                            : t('admin.menus.heldNoLimit', { held: row.held })}
+                        </span>
+                      )}
                       {!row.catalogueActive && (
                         <Badge tone="warning">{t('admin.menus.catalogueOff')}</Badge>
                       )}
@@ -376,18 +409,30 @@ function MenuBuilder({
                   ) : (
                     <span />
                   )}
-                  <Button
-                    variant="ghost"
-                    aria-label={`${t('admin.menus.remove')}: ${row.name}`}
-                    onClick={() =>
-                      change({
-                        rows: draft.rows.filter((r) => r.catalogueItemId !== row.catalogueItemId),
-                      })
-                    }
-                  >
-                    <Trash2 aria-hidden className="size-4" />
-                    {t('admin.menus.remove')}
-                  </Button>
+                  {row.inUse ? (
+                    !row.available &&
+                    row.menuItemId && (
+                      <Link
+                        to={`/admin/orders?date=${date}&show=ALL&menuItemId=${row.menuItemId}`}
+                        className="text-primary inline-flex min-h-11 items-center font-medium underline"
+                      >
+                        {t('admin.menus.seeOrders')}
+                      </Link>
+                    )
+                  ) : (
+                    <Button
+                      variant="ghost"
+                      aria-label={`${t('admin.menus.remove')}: ${row.name}`}
+                      onClick={() =>
+                        change({
+                          rows: draft.rows.filter((r) => r.catalogueItemId !== row.catalogueItemId),
+                        })
+                      }
+                    >
+                      <Trash2 aria-hidden className="size-4" />
+                      {t('admin.menus.remove')}
+                    </Button>
+                  )}
                 </div>
               </Card>
             )

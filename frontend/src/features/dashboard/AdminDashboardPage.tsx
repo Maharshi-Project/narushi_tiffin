@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/Badge'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Card } from '@/components/ui/Card'
 import { PageHeader } from '@/components/ui/PageHeader'
-import { formatDayLong, formatDayShort } from '@/lib/format'
+import { formatDayLong, formatDayShort, formatMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { MenuDay } from './api'
 import { useDashboard } from './api'
@@ -43,6 +43,70 @@ export function AdminDashboardPage() {
   return (
     <section className="space-y-6">
       <PageHeader title={t('admin.dashboard.title')} />
+
+      {d.orders.pastDeadline && d.orders.unconfirmed > 0 && (
+        <Alert tone="error">
+          <p className="font-semibold">
+            {t('admin.dashboard.unconfirmed', { count: d.orders.unconfirmed })}
+          </p>
+          <Link
+            to="/admin/orders"
+            className="text-primary inline-flex min-h-11 items-center font-medium underline"
+          >
+            {t('admin.dashboard.reviewOrders')}
+          </Link>
+        </Alert>
+      )}
+      {d.orders.pendingChanges > 0 && (
+        <Alert>
+          <p className="font-semibold">
+            {t('admin.dashboard.pendingChanges', { count: d.orders.pendingChanges })}
+          </p>
+          <Link
+            to="/admin/change-requests"
+            className="text-primary inline-flex min-h-11 items-center font-medium underline"
+          >
+            {t('nav.changeRequests')}
+          </Link>
+        </Alert>
+      )}
+
+      {today?.status && (
+        <Card className="space-y-3">
+          <h2 className="text-lg font-semibold">{t('admin.dashboard.ordersToday')}</h2>
+          <div className="flex flex-wrap gap-x-8 gap-y-2">
+            <p>
+              <span className="font-semiwide block text-3xl font-bold tabular-nums">
+                {d.orders.tiffins}
+              </span>
+              <span className="text-muted">{t('admin.dashboard.tiffinsToday')}</span>
+            </p>
+            <p>
+              <span className="font-semiwide block text-3xl font-bold tabular-nums">
+                {d.orders.confirmed}
+              </span>
+              <span className="text-muted">{t('admin.dashboard.confirmed')}</span>
+            </p>
+            <p>
+              <span className="font-semiwide block text-3xl font-bold tabular-nums">
+                {formatMoney(d.orders.value)}
+              </span>
+              <span className="text-muted">{t('admin.dashboard.value')}</span>
+            </p>
+          </div>
+          {d.orders.unconfirmed > 0 && !d.orders.pastDeadline && (
+            <p>{t('admin.dashboard.unconfirmed', { count: d.orders.unconfirmed })}</p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Link to="/admin/orders" className={buttonVariants({ variant: 'secondary' })}>
+              {t('admin.dashboard.reviewOrders')}
+            </Link>
+            <Link to="/admin/kitchen" className={buttonVariants({ variant: 'secondary' })}>
+              {t('admin.dashboard.kitchen')}
+            </Link>
+          </div>
+        </Card>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="space-y-3">

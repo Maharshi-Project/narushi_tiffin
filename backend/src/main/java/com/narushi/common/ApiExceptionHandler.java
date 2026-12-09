@@ -33,6 +33,17 @@ class ApiExceptionHandler {
         return ResponseEntity.badRequest().body(problem);
     }
 
+    /** Someone else changed the same record first (optimistic locking) or a unique rule was hit by a race. */
+    @ExceptionHandler({
+        org.springframework.orm.ObjectOptimisticLockingFailureException.class,
+        org.springframework.dao.DataIntegrityViolationException.class
+    })
+    ResponseEntity<ProblemDetail> handleConcurrentChange(RuntimeException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(problem(
+                        HttpStatus.CONFLICT, "CONCURRENT_CHANGE", "This was just changed. Refresh and try again."));
+    }
+
     static ProblemDetail problem(HttpStatus status, String code, String message) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, message);
         problem.setProperty("code", code);

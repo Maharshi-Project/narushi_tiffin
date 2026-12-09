@@ -4,6 +4,8 @@ import type { AddressFields } from '../auth/api'
 
 export type Address = AddressFields & {
   label: string | null
+  /** The area's charge per tiffin, or null when the pincode is not served. */
+  locationCharge: number | null
   id: string
   isDefault: boolean
   pincodeServed: boolean

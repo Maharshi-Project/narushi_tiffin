@@ -1,5 +1,6 @@
 package com.narushi.customer;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -17,9 +18,11 @@ final class CustomerViews {
             String cityArea,
             String pincode,
             boolean isDefault,
-            boolean pincodeServed) {
+            boolean pincodeServed,
+            BigDecimal locationCharge) {
 
-        static AddressView of(CustomerAddress a, boolean served) {
+        /** {@code charge} is the area's location charge, or null when the pincode is not served. */
+        static AddressView of(CustomerAddress a, BigDecimal charge) {
             return new AddressView(
                     a.getId(),
                     a.getLabel(),
@@ -29,7 +32,8 @@ final class CustomerViews {
                     a.getCityArea(),
                     a.getPincode(),
                     a.isDefaultAddress(),
-                    served);
+                    charge != null,
+                    charge);
         }
     }
 

@@ -18,4 +18,8 @@ public interface DeliveryAreaRepository extends JpaRepository<DeliveryArea, UUID
     boolean existsByPincode(String pincode);
 
     long countByActiveTrue();
+
+    java.util.Optional<DeliveryArea> findByPincodeAndActiveTrue(String pincode);
+
+    List<DeliveryArea> findByActiveTrueAndPincodeIn(Collection<String> pincodes);
 }

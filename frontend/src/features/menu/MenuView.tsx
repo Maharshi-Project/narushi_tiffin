@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Stepper } from '@/components/ui/Stepper'
 import { formatDayLong, formatDayShort, formatMoney, formatTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { setExtraQuantity, updateCart, useCart } from '../cart/cart'
+import { addTiffin, setExtraQuantity, updateCart, useCart } from '../cart/cart'
 import { type PublicMenu, type PublicMenuSummary, usePublicMenu } from './api'
 import { TiffinBuilder } from './TiffinBuilder'
 
@@ -170,7 +170,15 @@ export function MenuView({ date, days = [] }: { date: string; days?: PublicMenuS
         <DayHeader menu={menu} />
         <OrderingNotice menu={menu} />
       </div>
-      {canOrder ? <TiffinBuilder key={menu.date} menu={menu} /> : <DayList menu={menu} />}
+      {canOrder ? (
+        <TiffinBuilder
+          key={menu.date}
+          menu={menu}
+          onAdd={(pairs, quantity) => updateCart((c) => addTiffin(c, menu.date, pairs, quantity))}
+        />
+      ) : (
+        <DayList menu={menu} />
+      )}
       <Extras menu={menu} canOrder={canOrder} />
     </div>
   )

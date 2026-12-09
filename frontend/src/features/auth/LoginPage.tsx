@@ -9,7 +9,7 @@ import { ApiError } from '@/lib/api-client'
 import { normaliseMobile } from '@/lib/mobile'
 import { useErrorText } from '@/lib/use-error-text'
 import { useLogin } from './api'
-import { safeNext } from './next'
+import { landingPath } from './next'
 import { loginSchema, type LoginValues } from './schemas'
 
 export function LoginPage() {
@@ -17,7 +17,6 @@ export function LoginPage() {
   const errorText = useErrorText()
   const navigate = useNavigate()
   const [params] = useSearchParams()
-  const next = safeNext(params.get('next'))
   const login = useLogin()
   const { register, handleSubmit, formState } = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
@@ -26,7 +25,7 @@ export function LoginPage() {
   const onSubmit = handleSubmit((values) =>
     login.mutate(
       { mobile: normaliseMobile(values.mobile) ?? values.mobile, password: values.password },
-      { onSuccess: () => navigate(next, { replace: true }) },
+      { onSuccess: (me) => navigate(landingPath(me?.role, params.get('next')), { replace: true }) },
     ),
   )
 

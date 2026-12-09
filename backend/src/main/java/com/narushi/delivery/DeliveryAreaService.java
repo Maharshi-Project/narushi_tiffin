@@ -48,6 +48,26 @@ public class DeliveryAreaService {
 
             Boolean active) {}
 
+    /** A served pincode's name and per-tiffin location charge (BUSINESS_RULES §5, §6). */
+    public record ServedArea(String pincode, String name, BigDecimal locationCharge) {}
+
+    /** The active delivery area for a pincode, if the kitchen delivers there. */
+    @Transactional(readOnly = true)
+    public java.util.Optional<ServedArea> served(String pincode) {
+        return areas.findByPincodeAndActiveTrue(pincode)
+                .map(a -> new ServedArea(a.getPincode(), a.getName(), a.getLocationCharge()));
+    }
+
+    /** Location charges of the pincodes the kitchen serves, among those given. */
+    @Transactional(readOnly = true)
+    public java.util.Map<String, BigDecimal> chargesFor(java.util.Collection<String> pincodes) {
+        if (pincodes.isEmpty()) {
+            return java.util.Map.of();
+        }
+        return areas.findByActiveTrueAndPincodeIn(pincodes).stream()
+                .collect(java.util.stream.Collectors.toMap(DeliveryArea::getPincode, DeliveryArea::getLocationCharge));
+    }
+
     @Transactional(readOnly = true)
     public long activeCount() {
         return areas.countByActiveTrue();

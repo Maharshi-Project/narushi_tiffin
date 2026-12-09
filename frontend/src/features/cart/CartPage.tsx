@@ -1,36 +1,24 @@
 import { useQueries } from '@tanstack/react-query'
-import { Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Card } from '@/components/ui/Card'
-import { Stepper } from '@/components/ui/Stepper'
 import { ApiError } from '@/lib/api-client'
 import { formatDayLong, formatMoney } from '@/lib/format'
 import { useMe } from '../auth/api'
+import { CartLines } from './CartLines'
 import { fetchPublicMenu, type PublicMenu, publicMenuKey } from '../menu/api'
 import {
-  type CartTiffin,
   clearMenu,
   estimateTotal,
   type MenuCart,
   setExtraQuantity,
   setTiffinQuantity,
-  tiffinSize,
   updateCart,
   useCart,
 } from './cart'
-
-function tiffinLabel(tiffin: CartTiffin, menu: PublicMenu) {
-  const dish = (id: string) => menu.dishes.find((d) => d.id === id)
-  const base = (id: string) => menu.bases.find((b) => b.id === id)
-  const pairs = tiffin.pairs.map((p) => ({ dish: dish(p.dishId), base: base(p.baseId) }))
-  const available = pairs.every((p) => p.dish && p.base && !p.dish.soldOut && !p.base.soldOut)
-  const text = pairs.map((p) => `${p.dish?.name ?? '?'} + ${p.base?.name ?? '?'}`).join(', ')
-  return { text, available }
-}
 
 function CheckoutActions() {
   const { t } = useTranslation()
@@ -54,11 +42,20 @@ function CheckoutActions() {
   const status = me.customer?.approvalStatus
   if (status === 'PENDING') return <Alert>{t('cart.pendingApproval')}</Alert>
   if (status === 'REJECTED' || status === 'BLOCKED') return <Alert>{t('cart.notAllowed')}</Alert>
-  // Milestone 3 adds checkout: address, server-side pricing and order placement.
-  return <Alert>{t('cart.checkoutSoon')}</Alert>
+  return null
 }
 
-function DayCart({ date, cart, menu }: { date: string; cart: MenuCart; menu: PublicMenu | null }) {
+function DayCart({
+  date,
+  cart,
+  menu,
+  canCheckout,
+}: {
+  date: string
+  cart: MenuCart
+  menu: PublicMenu | null
+  canCheckout: boolean
+}) {
   const { t } = useTranslation()
   if (!menu) {
     return (
@@ -84,80 +81,18 @@ function DayCart({ date, cart, menu }: { date: string; cart: MenuCart; menu: Pub
           {formatDayLong(date)}
         </Link>
       </h2>
-      <ul className="space-y-3">
-        {cart.tiffins.map((tiffin) => {
-          const { text, available } = tiffinLabel(tiffin, menu)
-          const half = tiffinSize(tiffin.pairs) === 'HALF'
-          const price = half ? menu.standardPrices.half : menu.standardPrices.full
-          return (
-            <li key={tiffin.key} className="border-border space-y-2 border-b pb-3 last:border-0">
-              <p className="font-medium">
-                {half ? t('cart.halfLine') : t('cart.fullLine')}
-                <span className="text-muted text-sm font-normal">
-                  {' '}
-                  · {t('cart.each', { price: formatMoney(price) })}
-                </span>
-              </p>
-              <p className="text-sm">{text}</p>
-              {!available && <p className="text-danger text-sm">{t('cart.unavailable')}</p>}
-              <div className="flex items-center justify-between gap-2">
-                <Stepper
-                  value={tiffin.quantity}
-                  onChange={(q) => updateCart((c) => setTiffinQuantity(c, date, tiffin.key, q))}
-                  label={text}
-                  decreaseLabel={t('builder.decrease')}
-                  increaseLabel={t('builder.increase')}
-                />
-                <Button
-                  variant="ghost"
-                  aria-label={`${t('cart.remove')}: ${text}`}
-                  onClick={() => updateCart((c) => setTiffinQuantity(c, date, tiffin.key, 0))}
-                >
-                  <Trash2 aria-hidden className="size-4" />
-                  {t('cart.remove')}
-                </Button>
-              </div>
-            </li>
-          )
-        })}
-        {cart.extras.map((line) => {
-          const extra = extraOf(line.extraId)
-          const name = extra?.name ?? '?'
-          return (
-            <li key={line.extraId} className="border-border space-y-2 border-b pb-3 last:border-0">
-              <p className="font-medium">
-                {name}
-                {extra && (
-                  <span className="text-muted text-sm font-normal">
-                    {' '}
-                    · {t('cart.each', { price: formatMoney(extra.price) })}
-                  </span>
-                )}
-              </p>
-              {(!extra || extra.soldOut) && (
-                <p className="text-danger text-sm">{t('cart.unavailable')}</p>
-              )}
-              <div className="flex items-center justify-between gap-2">
-                <Stepper
-                  value={line.quantity}
-                  onChange={(q) => updateCart((c) => setExtraQuantity(c, date, line.extraId, q))}
-                  label={name}
-                  decreaseLabel={t('builder.decrease')}
-                  increaseLabel={t('builder.increase')}
-                />
-                <Button
-                  variant="ghost"
-                  aria-label={`${t('cart.remove')}: ${name}`}
-                  onClick={() => updateCart((c) => setExtraQuantity(c, date, line.extraId, 0))}
-                >
-                  <Trash2 aria-hidden className="size-4" />
-                  {t('cart.remove')}
-                </Button>
-              </div>
-            </li>
-          )
-        })}
-      </ul>
+      <CartLines
+        cart={cart}
+        menu={menu}
+        prices={menu.standardPrices}
+        onTiffinQuantity={(key, q) => updateCart((c) => setTiffinQuantity(c, date, key, q))}
+        onExtraQuantity={(id, q) => updateCart((c) => setExtraQuantity(c, date, id, q))}
+      />
+      {canCheckout && menu.orderingState !== 'CLOSED' && cart.tiffins.length > 0 && (
+        <Link to={`/checkout/${date}`} className={buttonVariants({ width: 'full' })}>
+          {t('cart.checkout')}
+        </Link>
+      )}
       <div>
         <p className="text-lg font-semibold">{t('cart.estimate', { total: formatMoney(total) })}</p>
         <p className="text-muted text-sm">{t('cart.estimateNote')}</p>
@@ -169,6 +104,8 @@ function DayCart({ date, cart, menu }: { date: string; cart: MenuCart; menu: Pub
 export function CartPage() {
   const { t } = useTranslation()
   const cart = useCart()
+  const { data: me } = useMe()
+  const canCheckout = me?.customer?.approvalStatus === 'APPROVED'
   const dates = Object.keys(cart.menus).sort()
   const menus = useQueries({
     queries: dates.map((date) => ({
@@ -207,7 +144,13 @@ export function CartPage() {
                 </p>
               )
             return (
-              <DayCart key={date} date={date} cart={cart.menus[date]!} menu={query.data ?? null} />
+              <DayCart
+                key={date}
+                date={date}
+                cart={cart.menus[date]!}
+                menu={query.data ?? null}
+                canCheckout={canCheckout}
+              />
             )
           })}
           <CheckoutActions />

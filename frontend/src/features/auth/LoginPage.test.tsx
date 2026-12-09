@@ -9,6 +9,8 @@ const routes = [
   { path: '/login', element: <LoginPage /> },
   { path: '/', element: <p>home page</p> },
   { path: '/account', element: <p>account page</p> },
+  { path: '/cart', element: <p>cart page</p> },
+  { path: '/admin', element: <p>admin dashboard</p> },
 ]
 
 describe('LoginPage', () => {
@@ -72,5 +74,20 @@ describe('LoginPage', () => {
 
     expect(await screen.findByText('home page')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/')
+  })
+
+  it('always takes an admin to the dashboard, even from a customer page', async () => {
+    mockApi({
+      'POST /api/auth/login': () => noContent(),
+      'GET /api/me': () => json({ id: 'a1', role: 'ADMIN', mustChangePassword: false }),
+    })
+    const router = renderRoutes(routes, '/login?next=%2Fcart')
+
+    await userEvent.type(screen.getByLabelText('Mobile number'), '98765 43210')
+    await userEvent.type(screen.getByLabelText('Password'), 'tiffin-pass-1')
+    await userEvent.click(screen.getByRole('button', { name: 'Log in' }))
+
+    expect(await screen.findByText('admin dashboard')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/admin')
   })
 })

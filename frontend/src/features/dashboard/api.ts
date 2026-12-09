@@ -9,8 +9,18 @@ export type MenuDay = {
   itemCount: number
 }
 
+export type OrdersToday = {
+  unconfirmed: number
+  confirmed: number
+  tiffins: number
+  value: number
+  pastDeadline: boolean
+  pendingChanges: number
+}
+
 export type Dashboard = {
   today: string
+  orders: OrdersToday
   customers: { pending: number; pendingNewPincode: number; approved: number; blocked: number }
   menuDays: MenuDay[]
   catalogue: { dishes: number; bases: number; extras: number }

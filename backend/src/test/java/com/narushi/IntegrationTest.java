@@ -28,7 +28,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * Base for tests against the real API and a PostgreSQL container. The context and container are shared, so tests use
  * fresh random mobile numbers instead of cleaning the database.
  */
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, TestClockConfiguration.class})
 @SpringBootTest(
         properties = {
             "app.auth.jwt-secret=integration-test-secret-at-least-32-bytes-long",
@@ -47,6 +47,15 @@ public abstract class IntegrationTest {
 
     @Autowired
     protected PasswordEncoder passwordEncoder;
+
+    /** Set it to test deadlines; it goes back to real time after each test. */
+    @Autowired
+    protected TestClock testClock;
+
+    @org.junit.jupiter.api.AfterEach
+    void resetTestClock() {
+        testClock.reset();
+    }
 
     /** A logged-in browser: the cookies it holds after its last response. */
     protected record Session(Cookie[] cookies, String mobile) {
@@ -91,11 +100,15 @@ public abstract class IntegrationTest {
     }
 
     protected Session signupCustomer() throws Exception {
+        return signupCustomer("380015");
+    }
+
+    protected Session signupCustomer(String pincode) throws Exception {
         String mobile = randomMobile();
         MvcResult result = mvc.perform(post("/api/auth/signup")
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(signupJson(mobile, "380015")))
+                        .content(signupJson(mobile, pincode)))
                 .andExpect(status().isCreated())
                 .andReturn();
         return new Session(new Cookie[0], "+91" + mobile).merge(result);

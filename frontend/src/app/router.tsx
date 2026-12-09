@@ -6,6 +6,11 @@ import { RequireAuth } from '@/features/auth/guards'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { SignupPage } from '@/features/auth/SignupPage'
 import { CartPage } from '@/features/cart/CartPage'
+import { NotificationsPage } from '@/features/notifications/NotificationsPage'
+import { CheckoutPage } from '@/features/orders/CheckoutPage'
+import { MyOrdersPage } from '@/features/orders/MyOrdersPage'
+import { OrderEditPage } from '@/features/orders/OrderEditPage'
+import { OrderPage } from '@/features/orders/OrderPage'
 import { MenuPage } from '@/features/menu/MenuPage'
 import { AppLayout } from './AppLayout'
 import { HomePage } from './HomePage'
@@ -19,6 +24,54 @@ export const router = createBrowserRouter([
       { index: true, element: <HomePage /> },
       { path: 'menu/:date', element: <MenuPage /> },
       { path: 'cart', element: <CartPage /> },
+      {
+        path: 'checkout/:date',
+        element: (
+          <RequireAuth role="CUSTOMER">
+            <CheckoutPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: 'orders',
+        element: (
+          <RequireAuth role="CUSTOMER">
+            <MyOrdersPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: 'orders/:id',
+        element: (
+          <RequireAuth role="CUSTOMER">
+            <OrderPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: 'orders/:id/edit',
+        element: (
+          <RequireAuth role="CUSTOMER">
+            <OrderEditPage mode="edit" />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: 'orders/:id/change',
+        element: (
+          <RequireAuth role="CUSTOMER">
+            <OrderEditPage mode="change" />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: 'notifications',
+        element: (
+          <RequireAuth role="CUSTOMER">
+            <NotificationsPage />
+          </RequireAuth>
+        ),
+      },
       { path: 'login', element: <LoginPage /> },
       { path: 'signup', element: <SignupPage /> },
       {
@@ -54,6 +107,27 @@ export const router = createBrowserRouter([
         lazy: () =>
           import('@/features/dashboard/AdminDashboardPage').then((m) => ({
             Component: m.AdminDashboardPage,
+          })),
+      },
+      {
+        path: 'orders',
+        lazy: () =>
+          import('@/features/orders/AdminOrdersPage').then((m) => ({
+            Component: m.AdminOrdersPage,
+          })),
+      },
+      {
+        path: 'kitchen',
+        lazy: () =>
+          import('@/features/kitchen/AdminKitchenPage').then((m) => ({
+            Component: m.AdminKitchenPage,
+          })),
+      },
+      {
+        path: 'change-requests',
+        lazy: () =>
+          import('@/features/orders/AdminChangeRequestsPage').then((m) => ({
+            Component: m.AdminChangeRequestsPage,
           })),
       },
       {

@@ -1,10 +1,11 @@
-import { LayoutDashboard, ShoppingBag, UtensilsCrossed } from 'lucide-react'
+import { Bell, LayoutDashboard, ReceiptText, ShoppingBag, UtensilsCrossed } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { AccountLink, type PanelLink, SidePanelLayout } from '@/components/layout/SidePanelLayout'
 import { useMe } from '@/features/auth/api'
 import { cartCount, useCart } from '@/features/cart/cart'
+import { useInbox } from '@/features/notifications/api'
 
 function CountBadge({ count }: { count: number }) {
   if (count === 0) return null
@@ -15,11 +16,40 @@ function CountBadge({ count }: { count: number }) {
   )
 }
 
-/** Guests and customers: menu and cart in the side panel, account (or log in) at the bottom. */
+function TopBarIcon({
+  to,
+  label,
+  count,
+  icon,
+}: {
+  to: string
+  label: string
+  count: number
+  icon: React.ReactNode
+}) {
+  return (
+    <Link
+      to={to}
+      aria-label={`${label}${count ? ` (${count})` : ''}`}
+      className="relative inline-flex size-11 items-center justify-center rounded-xl [&>svg]:size-6"
+    >
+      {icon}
+      {count > 0 && (
+        <span className="bg-accent text-text absolute top-0.5 right-0 min-w-5 rounded-full px-1 text-center text-xs font-semibold">
+          {count}
+        </span>
+      )}
+    </Link>
+  )
+}
+
+/** Guests and customers: menu, cart, orders and notifications in the side panel, account (or log in) at the bottom. */
 export function AppLayout() {
   const { t } = useTranslation()
   const { data: me, isPending } = useMe()
   const count = cartCount(useCart())
+  const isCustomer = me?.role === 'CUSTOMER'
+  const unread = useInbox(isCustomer).data?.unread ?? 0
 
   const links: PanelLink[] = [
     { to: '/', label: t('nav.menu'), icon: <UtensilsCrossed />, end: true },
@@ -30,6 +60,17 @@ export function AppLayout() {
       badge: <CountBadge count={count} />,
     },
   ]
+  if (isCustomer) {
+    links.push(
+      { to: '/orders', label: t('nav.orders'), icon: <ReceiptText /> },
+      {
+        to: '/notifications',
+        label: t('nav.notifications'),
+        icon: <Bell />,
+        badge: <CountBadge count={unread} />,
+      },
+    )
+  }
   if (me?.role === 'ADMIN') {
     links.push({ to: '/admin', label: t('nav.admin'), icon: <LayoutDashboard /> })
   }
@@ -54,22 +95,27 @@ export function AppLayout() {
   return (
     <SidePanelLayout
       title={t('appName')}
+      shortTitle={t('appShortName')}
       homeTo="/"
       links={links}
       footer={footer}
       topBarExtra={
-        <Link
-          to="/cart"
-          aria-label={`${t('nav.cart')}${count ? ` (${count})` : ''}`}
-          className="relative inline-flex size-11 items-center justify-center rounded-xl"
-        >
-          <ShoppingBag aria-hidden className="size-6" />
-          {count > 0 && (
-            <span className="bg-accent text-text absolute top-0.5 right-0 min-w-5 rounded-full px-1 text-center text-xs font-semibold">
-              {count}
-            </span>
+        <>
+          {isCustomer && (
+            <TopBarIcon
+              to="/notifications"
+              label={t('nav.notifications')}
+              count={unread}
+              icon={<Bell aria-hidden />}
+            />
           )}
-        </Link>
+          <TopBarIcon
+            to="/cart"
+            label={t('nav.cart')}
+            count={count}
+            icon={<ShoppingBag aria-hidden />}
+          />
+        </>
       }
     />
   )

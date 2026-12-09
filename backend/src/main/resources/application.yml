@@ -13,6 +13,8 @@ spring:
       hibernate:
         jdbc:
           time_zone: UTC
+        # Loads order lines for many orders in a few queries instead of one per order.
+        default_batch_fetch_size: 50
   flyway:
     locations: classpath:db/migration
 
