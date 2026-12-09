@@ -1,27 +1,107 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080'
+/**
+ * Calls the Spring Boot API on the app's own origin under /api (ADR 0008). The backend is the only authority for
+ * business data. Handles the CSRF header and silently renews the 15-minute access token once per 401.
+ */
+
+export type ProblemBody = {
+  code?: string
+  detail?: string
+  fields?: Record<string, string>
+}
 
 export class ApiError extends Error {
   readonly status: number
+  readonly code: string
+  readonly fields: Record<string, string>
 
-  constructor(status: number, message: string) {
-    super(message)
+  constructor(status: number, body: ProblemBody | null, fallback: string) {
+    super(body?.detail ?? fallback)
     this.name = 'ApiError'
     this.status = status
+    this.code = body?.code ?? 'UNKNOWN'
+    this.fields = body?.fields ?? {}
   }
 }
 
-/** Calls the Spring Boot API. The backend is the only authority for business data. */
-export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...init,
-    credentials: 'include',
-    headers: { Accept: 'application/json', ...init?.headers },
-  })
-  if (!response.ok) {
-    throw new ApiError(
-      response.status,
-      `${init?.method ?? 'GET'} ${path} failed: ${response.status}`,
-    )
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
+
+function readCookie(name: string): string | null {
+  const match = document.cookie.split('; ').find((c) => c.startsWith(`${name}=`))
+  return match ? decodeURIComponent(match.slice(name.length + 1)) : null
+}
+
+async function ensureCsrfToken(force = false): Promise<string | null> {
+  if (force || !readCookie('XSRF-TOKEN')) {
+    await fetch('/api/auth/csrf', { credentials: 'same-origin' })
   }
-  return (await response.json()) as T
+  return readCookie('XSRF-TOKEN')
+}
+
+let refreshing: Promise<boolean> | null = null
+
+/** One shared refresh for all requests that hit an expired access token at the same time. */
+function refreshSession(): Promise<boolean> {
+  refreshing ??= (async () => {
+    try {
+      const token = await ensureCsrfToken()
+      const response = await fetch('/api/auth/refresh', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: token ? { 'X-XSRF-TOKEN': token } : {},
+      })
+      return response.ok
+    } finally {
+      refreshing = null
+    }
+  })()
+  return refreshing
+}
+
+async function parseProblem(response: Response): Promise<ProblemBody | null> {
+  try {
+    return (await response.json()) as ProblemBody
+  } catch {
+    return null
+  }
+}
+
+type RequestOptions = {
+  method?: string
+  body?: unknown
+}
+
+export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const method = options.method ?? 'GET'
+  const send = async (forceCsrf = false) => {
+    const headers: Record<string, string> = { Accept: 'application/json' }
+    if (options.body !== undefined) headers['Content-Type'] = 'application/json'
+    if (!SAFE_METHODS.has(method)) {
+      const token = await ensureCsrfToken(forceCsrf)
+      if (token) headers['X-XSRF-TOKEN'] = token
+    }
+    return fetch(path, {
+      method,
+      credentials: 'same-origin',
+      headers,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    })
+  }
+
+  let response = await send()
+  if (response.status === 403) {
+    const problem = await parseProblem(response.clone())
+    if (problem?.code === 'CSRF_INVALID') response = await send(true)
+  }
+  if (response.status === 401 && !path.startsWith('/api/auth/') && (await refreshSession())) {
+    response = await send()
+  }
+
+  if (!response.ok) {
+    throw new ApiError(response.status, await parseProblem(response), `${method} ${path} failed`)
+  }
+  if (response.status === 204 || response.headers.get('Content-Length') === '0') {
+    return undefined as T
+  }
+  const text = await response.text()
+  return (text ? JSON.parse(text) : undefined) as T
 }

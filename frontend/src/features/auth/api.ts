@@ -1,0 +1,90 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ApiError, apiFetch } from '@/lib/api-client'
+
+export type ApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'BLOCKED'
+export type Role = 'CUSTOMER' | 'ADMIN'
+
+export type Me = {
+  id: string
+  mobile: string
+  fullName: string
+  role: Role
+  mustChangePassword: boolean
+  customer: {
+    customerCode: string
+    approvalStatus: ApprovalStatus
+    approvalNote: string | null
+  } | null
+}
+
+export type AddressFields = {
+  houseNumber: string
+  buildingOrSociety: string
+  locality: string
+  cityArea: string
+  pincode: string
+}
+
+export type SignupInput = {
+  fullName: string
+  mobile: string
+  password: string
+  address: AddressFields
+}
+
+export const meQueryKey = ['me'] as const
+
+/** The signed-in person, or null when logged out. */
+export function useMe() {
+  return useQuery({
+    queryKey: meQueryKey,
+    queryFn: async () => {
+      try {
+        return await apiFetch<Me>('/api/me')
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) return null
+        throw error
+      }
+    },
+    staleTime: 60_000,
+  })
+}
+
+function useSessionMutation<T>(fn: (input: T) => Promise<unknown>) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: meQueryKey })
+    },
+  })
+}
+
+export function useLogin() {
+  return useSessionMutation((input: { mobile: string; password: string }) =>
+    apiFetch('/api/auth/login', { method: 'POST', body: input }),
+  )
+}
+
+export function useSignup() {
+  return useSessionMutation((input: SignupInput) =>
+    apiFetch('/api/auth/signup', { method: 'POST', body: input }),
+  )
+}
+
+export function useChangePassword() {
+  return useSessionMutation((input: { currentPassword: string; newPassword: string }) =>
+    apiFetch('/api/me/password', { method: 'POST', body: input }),
+  )
+}
+
+export function useLogout() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => apiFetch('/api/auth/logout', { method: 'POST' }),
+    onSettled: () => {
+      queryClient.setQueryData(meQueryKey, null)
+      queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' })
+    },
+  })
+}

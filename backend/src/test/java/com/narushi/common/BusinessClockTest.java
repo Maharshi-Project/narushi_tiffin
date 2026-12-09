@@ -7,13 +7,11 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
-import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class BusinessClockTest {
 
-    private static final AppProperties PROPERTIES =
-            new AppProperties(ZoneId.of("Asia/Kolkata"), new AppProperties.Cors(List.of()));
+    private static final AppProperties PROPERTIES = new AppProperties(ZoneId.of("Asia/Kolkata"));
 
     @Test
     void reportsTheBusinessDateInKolkataNotUtc() {

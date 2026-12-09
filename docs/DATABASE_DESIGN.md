@@ -15,15 +15,17 @@ Use PostgreSQL with Flyway-managed migrations. Spring Boot is the only applicati
 
 ### Identity
 
-**`users`**: `id`, `mobile` (unique, normalised `+91XXXXXXXXXX`), `password_hash`, `role` (`CUSTOMER`, `ADMIN`), `must_change_password`, `is_enabled`, timestamps. Admin accounts are created by a setup procedure, never through signup (ADR 0006).
+**`users`**: `id`, `mobile` (unique, normalised `+91XXXXXXXXXX`), `full_name`, `password_hash`, `role` (`CUSTOMER`, `ADMIN`), `must_change_password`, `is_enabled`, timestamps. Admin accounts are created by a setup procedure or by another admin, never through signup (ADR 0006).
 
-**`customers`**: `user_id` (PK, FK `users`), `customer_code` (unique, e.g. `C0142`, used in bill numbers), `full_name`, `approval_status` (`PENDING`, `APPROVED`, `REJECTED`, `BLOCKED`), `approval_note`, `approved_by`, `approved_at`, timestamps.
+**`customers`**: `user_id` (PK, FK `users`), `customer_code` (unique, e.g. `C0142`, from a sequence; used in bill numbers), `approval_status` (`PENDING`, `APPROVED`, `REJECTED`, `BLOCKED`), `approval_note`, `decided_by`, `decided_at`, timestamps.
+
+**`refresh_tokens`**: `id`, `user_id`, `token_hash` (SHA-256, unique), `expires_at`, `revoked_at`, `created_at`. Rotated on every use; reuse of a revoked token revokes all of the user's tokens (ADR 0008).
 
 ### Delivery and addresses
 
 **`delivery_areas`**: `id`, `pincode CHAR(6) UNIQUE`, `name` (e.g. "Satellite"), `location_charge NUMERIC(12,2) DEFAULT 0`, `is_active`, timestamps.
 
-**`customer_addresses`**: `id`, `customer_id`, `house_number`, `building_or_society`, `locality`, `city_area`, `pincode CHAR(6)`, `recipient_name`, `recipient_phone`, `is_default`, `archived_at`, timestamps. No FK to `delivery_areas`: an address may carry a pincode not yet served. Serviceability is a lookup of an active `delivery_areas` row by pincode. One default address per customer (partial unique index on `customer_id WHERE is_default AND archived_at IS NULL`).
+**`customer_addresses`**: `id`, `customer_id`, `house_number`, `building_or_society`, `locality`, `city_area`, `pincode CHAR(6)`, `is_default`, `archived_at`, timestamps. No FK to `delivery_areas`: an address may carry a pincode not yet served. Serviceability is a lookup of an active `delivery_areas` row by pincode. One default address per customer (partial unique index on `customer_id WHERE is_default AND archived_at IS NULL`); the default cannot be archived.
 
 ### Catalogue and menus
 
@@ -74,7 +76,7 @@ Totals may be cached on finalise for reporting, but the derivation is the source
 
 ## 3. Constraints and indexes
 
-- Unique: `users(mobile)`, `customers(customer_code)`, `delivery_areas(pincode)`, `menus(menu_date)`, `menu_items(menu_id, catalogue_item_id)`, `orders(order_number)`, `weekly_bills(bill_number)`, `weekly_bills(customer_id, week_start)`.
+- Unique: `users(mobile)`, `customers(customer_code)`, `refresh_tokens(token_hash)`, `delivery_areas(pincode)`, `menus(menu_date)`, `menu_items(menu_id, catalogue_item_id)`, `orders(order_number)`, `weekly_bills(bill_number)`, `weekly_bills(customer_id, week_start)`.
 - Index `customer_addresses(customer_id)`, `orders(customer_id, created_at DESC)`, `orders(menu_id, status)`, `orders(menu_id, delivery_pincode, status)`, `orders(bill_id)`, `order_tiffins(order_id)`, `order_tiffin_pairs(dish_menu_item_id)`, `order_extras(order_id)`, `order_status_history(order_id, created_at)`, `payments(customer_id, paid_on)`, `payment_allocations(bill_id)`, `notifications(customer_id, read_at, created_at DESC)`.
 - Check positive quantities and non-negative money (except adjustment amounts).
 

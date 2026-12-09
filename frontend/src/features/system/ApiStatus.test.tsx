@@ -17,8 +17,8 @@ describe('ApiStatus', () => {
 
     expect(await screen.findByText('Connected to server')).toBeInTheDocument()
     expect(fetch).toHaveBeenCalledWith(
-      'http://localhost:8080/api/health',
-      expect.objectContaining({ credentials: 'include' }),
+      '/api/health',
+      expect.objectContaining({ credentials: 'same-origin' }),
     )
   })
 

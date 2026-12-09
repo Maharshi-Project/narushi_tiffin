@@ -4,26 +4,26 @@ Build incrementally. Prioritize a reliable end-to-end order → confirm → deli
 
 ## Milestone 0 — Repository and project foundation
 
-- [ ] Create monorepo with `frontend/`, `backend/`, and `docs/`.
-- [ ] Set up React + TypeScript + Vite frontend.
-- [ ] Set up Java 21 + Spring Boot backend.
-- [ ] Configure Tailwind/shadcn, routing, TanStack Query, forms, i18next (English locale only).
-- [ ] Configure Spring Security, JPA, PostgreSQL, Flyway, validation, OpenAPI.
-- [ ] Add `.env.example` files with placeholders only.
-- [ ] Configure lint/format and CI build checks.
+- [x] Create monorepo with `frontend/`, `backend/`, and `docs/`.
+- [x] Set up React + TypeScript + Vite frontend.
+- [x] Set up Java 21 + Spring Boot backend.
+- [x] Configure Tailwind/shadcn, routing, TanStack Query, forms, i18next (English locale only).
+- [x] Configure Spring Security, JPA, PostgreSQL, Flyway, validation, OpenAPI.
+- [x] Add `.env.example` files with placeholders only.
+- [x] Configure lint/format and CI build checks.
 - [ ] Research free-tier hosting for backend and PostgreSQL (sleep policy, cold start, quotas, backups); record the choice as an ADR.
 
 **Exit:** Both apps run locally; frontend can call backend health endpoint; Flyway connects to local PostgreSQL.
 
 ## Milestone 1 — Authentication and customer approval
 
-- [ ] Mobile + password signup/login and token lifecycle (ADR 0006).
-- [ ] Signup with first address (pincode); customer created `PENDING`.
-- [ ] Admin bootstrap procedure (setup only; multiple admins allowed).
-- [ ] Admin approve/reject/block; approval card flags unserved pincode.
-- [ ] Admin-issued temporary password and forced change at next login.
-- [ ] Customer address management.
-- [ ] Test unauthorized, pending, blocked, customer and admin access.
+- [x] Mobile + password signup/login and token lifecycle (ADR 0006).
+- [x] Signup with first address (pincode); customer created `PENDING`.
+- [x] Admin bootstrap procedure (setup only; multiple admins allowed).
+- [x] Admin approve/reject/block; approval card flags unserved pincode.
+- [x] Admin-issued temporary password and forced change at next login.
+- [x] Customer address management.
+- [x] Test unauthorized, pending, blocked, customer and admin access.
 
 **Exit:** Only an approved customer can access protected ordering actions; guests can still access public menu routes.
 

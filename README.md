@@ -63,20 +63,25 @@ Prerequisites: Java 21, Node (version in `frontend/.nvmrc`), Docker.
 # 1. Database (PostgreSQL 17 on localhost:5432)
 docker compose up -d
 
-# 2. Backend API on http://localhost:8080 (Flyway migrates on startup)
+# 2. Backend API on http://localhost:8080 (local profile: Flyway migrates, a local admin is created)
 cd backend && ./mvnw spring-boot:run
 
-# 3. Frontend on http://localhost:5173
-cd frontend && cp .env.example .env && npm install && npm run dev
+# 3. Frontend on http://localhost:5173 (forwards /api to the backend, ADR 0008)
+cd frontend && npm install && npm run dev
 ```
 
-The home page shows "Connected to server" when the frontend reaches the API and the API reaches the database. API docs: http://localhost:8080/swagger-ui.html.
+Local admin login: mobile `99999 99999`, password `admin-local-only` (you will be asked to set a new password). These come from `backend/src/main/resources/application-local.yml` and exist only locally.
+
+**On your phone:** run the frontend with `npm run dev -- --host` and open `http://<your-mac-ip>:5173` on the same Wi-Fi (`ipconfig getifaddr en0` shows the IP). API calls go through the dev server, so nothing else needs configuring. Installing to the home screen needs HTTPS, so test that after deployment.
+
+API docs: http://localhost:8080/swagger-ui.html.
 
 Checks (also run in CI):
 
 ```sh
 cd backend && ./mvnw verify          # tests (Testcontainers needs Docker) + format check; ./mvnw spotless:apply to format
 cd frontend && npm run lint && npm run format:check && npm run typecheck && npm test && npm run build
+cd frontend && npm run test:e2e      # iPhone/Android checks in WebKit and Chromium
 ```
 
-Defaults match `docker-compose.yml`; override with environment variables listed in `.env.example`.
+Configuration is via environment variables listed in `.env.example`.

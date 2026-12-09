@@ -1,6 +1,8 @@
 {
   "appName": "Narushi Tiffin Service",
   "tagline": "Home-style lunch tiffins, delivered daily.",
+  "loading": "Loading…",
+  "genericError": "Something went wrong. Please try again.",
   "notFound": {
     "title": "Page not found",
     "backHome": "Back to home"
@@ -10,5 +12,121 @@
     "up": "Connected to server",
     "degraded": "Server is up, but the database is unavailable",
     "down": "Cannot reach the server"
+  },
+  "nav": {
+    "login": "Log in",
+    "account": "Account",
+    "admin": "Admin",
+    "logout": "Log out",
+    "customers": "Customers",
+    "team": "Admins",
+    "myAccount": "My account"
+  },
+  "home": {
+    "welcome": "Fresh lunch tiffins from our home kitchen, delivered to your door.",
+    "menuSoon": "Daily menus and ordering are coming soon.",
+    "getStarted": "Create an account",
+    "haveAccount": "I already have an account"
+  },
+  "fields": {
+    "fullName": "Full name",
+    "mobile": "Mobile number",
+    "mobileHint": "10-digit number, e.g. 98765 43210",
+    "password": "Password",
+    "newPassword": "New password",
+    "newPasswordHint": "At least 8 characters",
+    "confirmPassword": "Confirm new password",
+    "currentPassword": "Current password",
+    "temporaryPassword": "Temporary password",
+    "houseNumber": "House / flat number",
+    "buildingOrSociety": "Building, society or company",
+    "locality": "Locality",
+    "cityArea": "City area",
+    "pincode": "Pincode"
+  },
+  "validation": {
+    "required": "This field is required",
+    "mobile": "Enter a 10-digit Indian mobile number",
+    "passwordLength": "Use 8 to 72 characters",
+    "passwordsDiffer": "Passwords do not match",
+    "pincode": "Enter a 6-digit pincode"
+  },
+  "login": {
+    "title": "Log in",
+    "submit": "Log in",
+    "invalid": "Mobile number or password is wrong.",
+    "noAccount": "New here?",
+    "signupLink": "Create an account",
+    "forgot": "Forgot your password? Message us on WhatsApp and we will send you a temporary one."
+  },
+  "signup": {
+    "title": "Create your account",
+    "intro": "We approve every new account before you can order. Tell us where to deliver.",
+    "addressHeading": "Delivery address",
+    "submit": "Create account",
+    "mobileTaken": "This mobile number already has an account.",
+    "loginInstead": "Log in instead",
+    "haveAccount": "Already have an account?"
+  },
+  "approval": {
+    "PENDING": "Waiting for approval",
+    "APPROVED": "Approved",
+    "REJECTED": "Not approved",
+    "BLOCKED": "Blocked",
+    "pendingBody": "Thanks for signing up! We will review your account shortly. You can browse menus meanwhile.",
+    "approvedBody": "Your account is approved. You will be able to order once daily menus are live.",
+    "rejectedBody": "Sorry, we could not approve your account.",
+    "blockedBody": "Your account is on hold. Please contact us on WhatsApp.",
+    "reason": "Reason: {{note}}",
+    "customerCode": "Customer code {{code}}"
+  },
+  "changePassword": {
+    "title": "Set a new password",
+    "forcedIntro": "You logged in with a temporary password. Choose your own password to continue.",
+    "submit": "Save new password",
+    "done": "Your password has been changed."
+  },
+  "account": {
+    "title": "My account",
+    "addresses": "Delivery addresses",
+    "default": "Default",
+    "makeDefault": "Make default",
+    "edit": "Edit",
+    "remove": "Remove",
+    "removeConfirm": "Remove this address?",
+    "add": "Add an address",
+    "save": "Save address",
+    "cancel": "Cancel",
+    "notServed": "We don't deliver to this pincode yet",
+    "changePassword": "Change password"
+  },
+  "admin": {
+    "customersTitle": "Customers",
+    "teamTitle": "Admins",
+    "empty": "No customers here.",
+    "signedUp": "Signed up {{date}}",
+    "pincodeServed": "Pincode served",
+    "pincodeNew": "New pincode — add it before approving",
+    "approve": "Approve",
+    "unblock": "Unblock",
+    "reject": "Reject",
+    "block": "Block",
+    "resetPassword": "Reset password",
+    "resetConfirm": "Issue a temporary password for {{name}}? They will be logged out everywhere.",
+    "noteLabel": "Reason (optional, shown to the customer)",
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "call": "Call",
+    "whatsapp": "WhatsApp",
+    "temporaryPassword": "Temporary password for {{name}}: {{password}}",
+    "temporaryPasswordHelp": "Send it on WhatsApp. They must choose a new password when they log in.",
+    "sendOnWhatsapp": "Send on WhatsApp",
+    "copy": "Copy",
+    "copied": "Copied",
+    "whatsappMessage": "Narushi Tiffin: your temporary password is {{password}} . Log in with your mobile number and choose a new password.",
+    "addAdmin": "Add an admin",
+    "addAdminIntro": "Admins have full access. They get a temporary password and must change it at first login.",
+    "addAdminSubmit": "Add admin",
+    "adminAdded": "{{name}} is now an admin."
   }
 }

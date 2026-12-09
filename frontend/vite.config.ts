@@ -35,4 +35,11 @@ export default defineConfig({
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
+  // Same-origin API (ADR 0008): the browser only ever calls /api on the app's own address.
+  server: {
+    proxy: { '/api': { target: process.env.API_PROXY_TARGET ?? 'http://localhost:8080' } },
+  },
+  preview: {
+    proxy: { '/api': { target: process.env.API_PROXY_TARGET ?? 'http://localhost:8080' } },
+  },
 })

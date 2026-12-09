@@ -33,7 +33,7 @@ Select hosting providers only after checking current free-tier quotas, cold star
 ## 3. High-level request flow
 
 1. Browser loads static PWA from Cloudflare Pages.
-2. Frontend calls Spring Boot REST endpoints over HTTPS.
+2. Frontend calls Spring Boot REST endpoints on its own origin under `/api` (ADR 0008); a dev-server or production reverse proxy forwards them.
 3. Spring Security authenticates requests and enforces roles/account state.
 4. Application services apply business rules.
 5. Spring Data JPA accesses PostgreSQL.
@@ -134,7 +134,7 @@ Decided in ADR 0006: mobile number + password login, with admin-issued temporary
 
 Roles: `CUSTOMER`, `ADMIN`. Customer approval state: `PENDING`, `APPROVED`, `REJECTED`, `BLOCKED`. A valid token alone does not grant ordering permission: the backend checks approval state on every order operation. Admin role assignment and approval changes are protected server-side. Admin accounts are created by a setup procedure, never through public signup.
 
-For browser token storage, prefer secure, HttpOnly, SameSite cookies when deployment topology permits; otherwise explicitly assess XSS/CSRF risks before selecting a token storage strategy. Never store signing secrets in frontend environment variables.
+Tokens live in HttpOnly, SameSite=Lax cookies on a same-origin `/api` (ADR 0008): a 15-minute access JWT (`nt_access`) and a rotating 30-day refresh token (`nt_refresh`, stored hashed). State-changing requests carry Spring Security's SPA CSRF token. Never store signing secrets in frontend environment variables.
 
 ## 8. Order transactions
 
@@ -175,4 +175,4 @@ A customer's weekly bill (Monday–Saturday) is created when their first order o
 
 ## 13. Environments and deployment
 
-Maintain separate development and production environments. Frontend environment variables contain only public API base URL and public configuration. Backend secrets include database URL/credentials, JWT signing secret, object-storage credentials, and any notification credentials. Store secrets in host secret management. Configure CORS narrowly for deployed frontend origins, HTTPS, health checks, logs, database backups/exports, and migration strategy.
+Maintain separate development and production environments. Frontend environment variables contain only public API base URL and public configuration. Backend secrets include database URL/credentials, JWT signing secret, object-storage credentials, and any notification credentials. Store secrets in host secret management. Serve the API same-origin under `/api` via a reverse proxy (ADR 0008; no CORS needed), HTTPS, health checks, logs, database backups/exports, and migration strategy.
