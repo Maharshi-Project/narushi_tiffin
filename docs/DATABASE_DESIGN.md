@@ -25,13 +25,13 @@ Use PostgreSQL with Flyway-managed migrations. Spring Boot is the only applicati
 
 **`delivery_areas`**: `id`, `pincode CHAR(6) UNIQUE`, `name` (e.g. "Satellite"), `location_charge NUMERIC(12,2) DEFAULT 0`, `is_active`, timestamps.
 
-**`customer_addresses`**: `id`, `customer_id`, `house_number`, `building_or_society`, `locality`, `city_area`, `pincode CHAR(6)`, `is_default`, `archived_at`, timestamps. No FK to `delivery_areas`: an address may carry a pincode not yet served. Serviceability is a lookup of an active `delivery_areas` row by pincode. One default address per customer (partial unique index on `customer_id WHERE is_default AND archived_at IS NULL`); the default cannot be archived.
+**`customer_addresses`**: `id`, `customer_id`, `label NULL` (the customer's own name, e.g. Home, Office, Work), `house_number`, `building_or_society`, `locality`, `city_area`, `pincode CHAR(6)`, `is_default`, `archived_at`, timestamps. No FK to `delivery_areas`: an address may carry a pincode not yet served. Serviceability is a lookup of an active `delivery_areas` row by pincode. One default address per customer (partial unique index on `customer_id WHERE is_default AND archived_at IS NULL`); the default cannot be archived.
 
 ### Catalogue and menus
 
-**`catalogue_items`**: `id`, `kind` (`SABJI`, `DAL`, `BASE`, `EXTRA`), `name`, `description`, `set_size INTEGER NULL` (bases with countable pieces, e.g. Roti 4; NULL otherwise), `price NUMERIC(12,2) NULL` (required for `EXTRA`, NULL otherwise), `is_active`, timestamps. Checks: `price IS NOT NULL` iff `kind = 'EXTRA'`; `set_size` only for `BASE`.
+**`catalogue_items`**: `id`, `kind` (`SABJI`, `DAL`, `BASE`, `EXTRA`), `name`, `description`, `set_size INTEGER NULL` (bases with countable pieces, e.g. Roti 4; NULL otherwise), `price NUMERIC(12,2) NULL` (required for `EXTRA`, NULL otherwise), `is_active`, timestamps. Checks: `price IS NOT NULL` iff `kind = 'EXTRA'`; `set_size` only for `BASE`. Unique `(kind, lower(name))`; `kind` cannot change after creation.
 
-**`menus`**: `id`, `menu_date DATE UNIQUE`, `status` (`DRAFT`, `PUBLISHED`), `deadline_at`, `closing_at` (check `deadline_at <= closing_at`), `late_orders_enabled`, `tiffin_limit INTEGER NULL` (NULL = no limit), `next_order_seq INTEGER DEFAULT 1` (for order numbers), `published_at`, `created_by`, timestamps.
+**`menus`**: `id`, `menu_date DATE UNIQUE`, `status` (`DRAFT`, `PUBLISHED`), `deadline_at`, `closing_at` (check `deadline_at <= closing_at`), `late_orders_enabled`, `tiffin_limit INTEGER NULL` (NULL = no limit), `next_order_seq INTEGER DEFAULT 1` (for order numbers), `published_at` (set iff `PUBLISHED`), `created_by`, timestamps.
 
 **`menu_items`**: `id`, `menu_id`, `catalogue_item_id`, `item_limit INTEGER NULL` (pairs for dishes, quantity for extras), `is_available`, `sort_order`. Unique `(menu_id, catalogue_item_id)`. Rows referenced by orders are never deleted.
 
@@ -68,7 +68,7 @@ Totals may be cached on finalise for reporting, but the derivation is the source
 
 **`notifications`**: `id`, `customer_id`, `type` (`ORDER_CONFIRMED`, `ORDER_REJECTED`, `ORDER_CANCELLED`, `CHANGE_APPROVED`, `CHANGE_REJECTED`, `BILL_FINALISED`), `title`, `body`, `link`, `read_at NULL`, `created_at`.
 
-**`app_settings`**: key/value business defaults: default deadline time (10:30), default closing time (12:00), standard Half price (60), standard Full price (80), "orders confirmed by" text (e.g. 11:00), WhatsApp contact number.
+**`app_settings`**: `key` (PK), `value` (text), `updated_by`, `updated_at`; parsed and validated as one typed record by the settings service. Business defaults: default deadline time (10:30), default closing time (12:00), standard Half price (60), standard Full price (80), "orders confirmed by" text (e.g. 11:00), WhatsApp contact number.
 
 **`business_payment_settings`**: `id`, `upi_id`, `display_name`, `qr_object_key`, `qr_original_filename`, `qr_content_type`, `is_enabled`, `updated_by`, timestamps. Store the object key, never an arbitrary URL; storage credentials stay out of the database and frontend.
 

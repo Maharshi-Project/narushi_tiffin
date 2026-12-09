@@ -5,10 +5,10 @@ import { Alert } from '@/components/ui/Alert'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
+import { PageHeader } from '@/components/ui/PageHeader'
 import { formatMobile } from '@/lib/mobile'
 import { cn } from '@/lib/utils'
 import type { ApprovalStatus } from '../auth/api'
-import { AdminNav } from './AdminNav'
 import {
   type AdminCustomer,
   type Decision,
@@ -93,6 +93,7 @@ function CustomerCard({ customer }: { customer: AdminCustomer }) {
       {address && (
         <div className="space-y-2">
           <address className="not-italic">
+            {address.label && <strong>{address.label}: </strong>}
             {address.houseNumber}, {address.buildingOrSociety}, {address.locality},{' '}
             {address.cityArea} – {address.pincode}
           </address>
@@ -118,7 +119,7 @@ function CustomerCard({ customer }: { customer: AdminCustomer }) {
             value={note}
             maxLength={500}
             onChange={(e) => setNote(e.target.value)}
-            className="border-border bg-surface min-h-20 w-full rounded-lg border p-3"
+            className="border-border bg-surface min-h-20 w-full rounded-xl border p-3"
           />
           <div className="flex flex-wrap gap-2">
             <Button variant="danger" busy={decide.isPending} onClick={() => run(pending)}>
@@ -173,8 +174,7 @@ export function AdminCustomersPage() {
 
   return (
     <section>
-      <AdminNav />
-      <h1 className="text-primary mb-4 text-2xl font-semibold">{t('admin.customersTitle')}</h1>
+      <PageHeader title={t('admin.customersTitle')} />
       <div
         role="group"
         aria-label={t('admin.customersTitle')}
@@ -187,7 +187,7 @@ export function AdminCustomersPage() {
             aria-pressed={status === s}
             onClick={() => setStatus(s)}
             className={cn(
-              'min-h-11 rounded-lg border px-2 text-sm font-medium',
+              'min-h-11 rounded-xl border px-2 text-sm font-medium',
               status === s ? 'border-primary bg-primary text-surface' : 'border-border bg-surface',
             )}
           >

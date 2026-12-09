@@ -16,7 +16,7 @@ Use a provisional warm palette inspired by the current artwork:
 - Muted orange highlight.
 - Warm dark brown text.
 
-Centralize colours in CSS variables/design tokens. Use a Gujarati-compatible font such as Noto Sans Gujarati once Gujarati is added (the MVP is English only; see PRODUCT_REQUIREMENTS §3.11).
+Centralize colours in CSS variables/design tokens. Typeface: Anek Gujarati, self-hosted and trimmed to English + ₹ for the MVP; it already covers Gujarati for later (PRODUCT_REQUIREMENTS §3.11). Stainless-steel greys are added only for the tiffin drawing (UI_UX_AND_BRANDING §4a). Amended 2026-12-10: replaces the earlier "system fonts / Noto Sans Gujarati later" note.
 
 Do not treat the current logo as final or generate a replacement logo as part of normal app implementation.
 

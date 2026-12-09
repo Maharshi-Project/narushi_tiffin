@@ -2,7 +2,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '@/lib/api-client'
 import type { AddressFields } from '../auth/api'
 
-export type Address = AddressFields & { id: string; isDefault: boolean; pincodeServed: boolean }
+export type Address = AddressFields & {
+  label: string | null
+  id: string
+  isDefault: boolean
+  pincodeServed: boolean
+}
 
 const addressesKey = ['addresses'] as const
 

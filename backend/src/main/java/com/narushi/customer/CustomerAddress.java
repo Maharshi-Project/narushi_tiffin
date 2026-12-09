@@ -27,6 +27,8 @@ public class CustomerAddress {
 
     private UUID customerId;
 
+    private String label;
+
     private String houseNumber;
 
     private String buildingOrSociety;
@@ -59,6 +61,9 @@ public class CustomerAddress {
     }
 
     void update(AddressFields fields) {
+        this.label = fields.label() == null || fields.label().isBlank()
+                ? null
+                : fields.label().strip();
         this.houseNumber = fields.houseNumber().strip();
         this.buildingOrSociety = fields.buildingOrSociety().strip();
         this.locality = fields.locality().strip();
@@ -81,6 +86,10 @@ public class CustomerAddress {
 
     public UUID getCustomerId() {
         return customerId;
+    }
+
+    public String getLabel() {
+        return label;
     }
 
     public String getHouseNumber() {

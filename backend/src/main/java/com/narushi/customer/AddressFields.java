@@ -6,6 +6,9 @@ import jakarta.validation.constraints.Size;
 
 /** The address a customer types at signup or in their profile. */
 public record AddressFields(
+        @Size(max = 30, message = "Use at most 30 characters")
+        String label,
+
         @NotBlank(message = "Enter your house or flat number") @Size(max = 60)
         String houseNumber,
 

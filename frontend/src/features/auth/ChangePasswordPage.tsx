@@ -34,7 +34,7 @@ export function ChangePasswordPage() {
 
   return (
     <section className="space-y-6">
-      <h1 className="text-primary text-2xl font-semibold">{t('changePassword.title')}</h1>
+      <h1 className="page-title">{t('changePassword.title')}</h1>
       {forced && <Alert>{t('changePassword.forcedIntro')}</Alert>}
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         <TextField

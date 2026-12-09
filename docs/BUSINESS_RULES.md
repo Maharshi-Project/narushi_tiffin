@@ -15,8 +15,8 @@ This document is authoritative for business behaviour. Backend services must enf
 ## 2. Public menu and authentication
 
 - Published menu links are public; guests see dishes, bases, extras, standard prices ("From ₹60 / ₹80") and sold-out state without signing in.
-- Guests may build a local cart; menu date and cart are preserved through signup/login.
-- Signup collects full name, mobile number, password and a first address (house/building number, society/company name, locality, city area, pincode).
+- Guests may build a local cart (kept in the browser, one per menu date); menu date and cart are preserved through signup/login and cleared at logout.
+- Signup collects full name, mobile number, password and a first address (optional label such as Home/Office/Work, house/building number, society/company name, locality, city area, pincode). Customers add, edit, label and choose their default address in their account.
 - Login is mobile number + password (ADR 0006). Forgotten passwords are reset by an admin issuing a temporary password, which the customer must change at next login. Nobody can read a password.
 - New accounts are `PENDING`; only `APPROVED` customers may order. `REJECTED` and `BLOCKED` customers cannot order. Blocking keeps existing orders and bills.
 - Public menu endpoints must never expose customer, order, billing, admin or internal settings data.
@@ -29,6 +29,10 @@ This document is authoritative for business behaviour. Backend services must enf
 - Catalogue items are created and edited only in the Catalogue section. They are never deleted, only switched off. Edits affect future menus only; orders keep their own copies.
 - One **menu** per date (lunch only). Lifecycle: `DRAFT` → `PUBLISHED`. Draft menus are admin-only; published menus are public. Menus may be published days ahead (e.g. a whole week).
 - The admin builds a menu by selecting catalogue items. Per menu, each selected item has an on/off switch and an optional limit (pairs for dishes, quantity for extras). The menu builder cannot edit catalogue items.
+- Only switched-on catalogue items can be added to a menu; an item switched off later stays on menus that already have it. Limits apply to dishes and extras, not bases.
+- Publishing needs at least one available dish and one available base. Publishing is one-way (there is no unpublish); publishing again changes nothing. Menus for past dates cannot be changed.
+- Close ordering applies to a published menu whose closing time is still ahead; the deadline moves back with it if needed.
+- Customers see an item switched off for the day, or with a limit of zero, as "Sold out".
 - Once a menu has orders, a selected item can only be switched unavailable, never removed. Existing orders stand; the app lists the affected customers so the admin can contact them. New orders cannot pick that item.
 
 ## 4. Tiffins and orders

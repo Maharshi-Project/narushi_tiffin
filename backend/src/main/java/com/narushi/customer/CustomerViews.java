@@ -10,6 +10,7 @@ final class CustomerViews {
 
     record AddressView(
             UUID id,
+            String label,
             String houseNumber,
             String buildingOrSociety,
             String locality,
@@ -21,6 +22,7 @@ final class CustomerViews {
         static AddressView of(CustomerAddress a, boolean served) {
             return new AddressView(
                     a.getId(),
+                    a.getLabel(),
                     a.getHouseNumber(),
                     a.getBuildingOrSociety(),
                     a.getLocality(),

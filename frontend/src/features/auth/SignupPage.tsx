@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Alert } from '@/components/ui/Alert'
@@ -20,10 +20,11 @@ export function SignupPage() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const signup = useSignup()
-  const { register, handleSubmit, formState, setError } = useForm<SignupValues>({
+  const { register, handleSubmit, formState, setError, setValue, control } = useForm<SignupValues>({
     resolver: zodResolver(signupSchema),
   })
 
+  const addressLabel = useWatch({ control, name: 'address.label' })
   const onSubmit = handleSubmit((values) =>
     signup.mutate(
       { ...values, mobile: normaliseMobile(values.mobile) ?? values.mobile },
@@ -43,7 +44,7 @@ export function SignupPage() {
   return (
     <section className="space-y-6">
       <div className="space-y-2">
-        <h1 className="text-primary text-2xl font-semibold">{t('signup.title')}</h1>
+        <h1 className="page-title">{t('signup.title')}</h1>
         <p>{t('signup.intro')}</p>
       </div>
       {mobileTaken && (
@@ -88,6 +89,8 @@ export function SignupPage() {
             register={register}
             errors={formState.errors.address}
             prefix="address."
+            currentLabel={addressLabel}
+            onPickLabel={(label) => setValue('address.label', label, { shouldDirty: true })}
           />
         </fieldset>
         <Button type="submit" width="full" busy={signup.isPending}>

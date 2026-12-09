@@ -19,7 +19,7 @@ export function Alert({
   return (
     <div
       role={tone === 'error' ? 'alert' : 'status'}
-      className={cn('flex gap-3 rounded-lg border p-3', box)}
+      className={cn('flex gap-3 rounded-xl border p-3', box)}
     >
       <Icon aria-hidden className={cn('mt-0.5 size-5 shrink-0', iconClass)} />
       <div className="space-y-1">{children}</div>

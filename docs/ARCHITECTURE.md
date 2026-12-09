@@ -59,9 +59,9 @@ The frontend must not connect directly to PostgreSQL or use Supabase client APIs
 ├── /my-bills
 ├── /my-bills/:billId           # balance, payments, UPI QR download
 ├── /notifications
-├── /profile                    # addresses
-└── /admin
-    ├── /dashboard              # today's counts, warnings, quick actions
+├── /account                    # addresses (with labels), password
+└── /admin                      # dashboard: today's menu, approvals, menus this week, counts
+    ├── /account                # the admin's own account (bottom of the side panel)
     ├── /catalogue
     ├── /menus
     ├── /menus/:date            # select catalogue items, limits, times
@@ -75,6 +75,8 @@ The frontend must not connect directly to PostgreSQL or use Supabase client APIs
     ├── /payments               # record payment against customer
     └── /settings               # standard prices, default times, UPI QR, WhatsApp
 ```
+
+Both the customer and admin areas use a side panel: section links at the top, the account at the bottom; on phones it opens as a drawer from the top bar. Admin screens load as a separate code chunk.
 
 Frontend route guards improve UX only; backend authorization is mandatory.
 

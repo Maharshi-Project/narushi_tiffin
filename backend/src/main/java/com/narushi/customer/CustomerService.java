@@ -77,6 +77,21 @@ public class CustomerService {
                 customer);
     }
 
+    /** Customer numbers for the admin dashboard. */
+    public record CustomerCounts(long pending, long pendingNewPincode, long approved, long blocked) {}
+
+    @Transactional(readOnly = true)
+    public CustomerCounts counts() {
+        long pendingNewPincode = listForAdmin(ApprovalStatus.PENDING).stream()
+                .filter(c -> c.defaultAddress() != null && !c.defaultAddress().pincodeServed())
+                .count();
+        return new CustomerCounts(
+                customers.countByApprovalStatus(ApprovalStatus.PENDING),
+                pendingNewPincode,
+                customers.countByApprovalStatus(ApprovalStatus.APPROVED),
+                customers.countByApprovalStatus(ApprovalStatus.BLOCKED));
+    }
+
     // --- Admin: approval ---------------------------------------------------------------------------------------
 
     @Transactional(readOnly = true)

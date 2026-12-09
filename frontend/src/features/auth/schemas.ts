@@ -12,6 +12,7 @@ export const newPasswordField = z
   .max(72, 'validation.passwordLength')
 
 export const addressSchema = z.object({
+  label: z.string().trim().max(30).optional(),
   houseNumber: required.max(60),
   buildingOrSociety: required.max(120),
   locality: required.max(120),

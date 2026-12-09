@@ -32,10 +32,16 @@ Suggested starting tokens (approximate visual direction, not official brand valu
   --color-accent: #E2C52D;
   --color-accent-warm: #E88932;
   --color-text: #392A24;
-  --color-muted: #806F62;
+  --color-muted: #6E5D51;  /* darkened from #806F62 for 4.5:1 contrast on cream */
   --color-border: #E6D5B9;
   --color-success: #39734B;
   --color-danger: #B3261E;
+
+  /* Stainless steel: used only to draw the tiffin in the builder. */
+  --color-steel-light: #EEF0F2;
+  --color-steel: #C9CDD1;
+  --color-steel-dark: #8C939A;
+  --color-steel-ink: #3F464D;
 }
 ```
 
@@ -54,9 +60,14 @@ Desired feel:
 
 ## 4. Typography
 
-- The MVP is English only. Use a readable sans-serif such as Inter.
+- One family everywhere: **Anek Gujarati** (Ek Type, Mumbai; SIL OFL), self-hosted. It covers Latin and Gujarati, so Gujarati needs no second family. Its width axis is part of the identity: the menu's day name is set wide and heavy (`font-wide`, 125%) like the kitchen's board; page titles are slightly wide (`page-title`, 112.5%); body text is normal width.
+- The MVP is English only, so the app ships a trimmed copy: Latin plus the ₹ sign, weights 400–800, widths 100–125% (about 60 KB, built by `frontend/scripts/subset-font.py`). Add the Gujarati subset as its own `@font-face` with a `unicode-range` when Gujarati arrives.
 - Keep all UI text in i18n keys and avoid layouts that assume short English strings, so Gujarati (e.g. Noto Sans Gujarati) can be added later.
 - Do not rely on font weight alone to communicate status.
+
+## 4a. Signature element: the tiffin
+
+The tiffin builder draws a stacked steel tiffin (handle, lid, side rods, one tier per pair). Picking a dish and a base fills a tier; a dashed place below offers the second pair ("make it Full"); a third tier never appears. Half/Full and their "from" prices sit under it, the current size outlined. This is the one illustrated, memorable element: keep everything else quiet (plain lists, few cards, no decoration), and keep the admin area a plain tool without illustration.
 
 ## 5. Customer experience
 
@@ -116,6 +127,8 @@ Billing and payments:
 
 Avoid dense desktop-only tables. On mobile, use cards or compact order rows.
 
+Navigation (both areas): a side panel with section links and the signed-in person's account pinned at the bottom (guests see Log in / Sign up there). From tablet width it is always visible; on phones a menu button opens it as a drawer.
+
 ## 7. Accessibility and usability
 
 - Use semantic HTML.
@@ -156,6 +169,6 @@ Every screen must work in Safari on iPhone and Chrome on Android, in the browser
 - **Never disable zoom** (`user-scalable=no`, `maximum-scale`).
 - **Safe areas:** the viewport uses `viewport-fit=cover` and `body` pads by `env(safe-area-inset-*)`. Fixed or sticky bars (e.g. a bottom cart bar) must add the bottom inset themselves.
 - **Full-height layouts use `dvh`**, not `vh`, so the mobile address bar does not cut content off.
-- **System fonts** (San Francisco on iOS, Roboto on Android): no font download on mobile data.
+- **One small font download:** only the trimmed Anek file (~60 KB, English + ₹), cached by the PWA; `font-display: swap` shows system text until it arrives. An e2e check fails if fonts on the menu page exceed 80 KB, e.g. if the 450 KB Gujarati file starts loading.
 - **Install icons** are generated at build time from `frontend/public/logo.svg` (Android 192/512 + maskable, iOS 180 apple-touch-icon, favicon). Replace that one file when the final logo is approved.
 - **Test on real devices before launch:** add to home screen on an iPhone and an Android phone and check the standalone window, status bar and keyboard behaviour.

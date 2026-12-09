@@ -10,7 +10,6 @@ import { applyServerFieldErrors } from '@/lib/form-errors'
 import { normaliseMobile } from '@/lib/mobile'
 import { useErrorText } from '@/lib/use-error-text'
 import { mobileField } from '../auth/schemas'
-import { AdminNav } from './AdminNav'
 import { useCreateAdmin } from './api'
 import { TemporaryPasswordNotice } from './TemporaryPasswordNotice'
 
@@ -38,8 +37,7 @@ export function AdminTeamPage() {
   const created = create.data && create.variables
   return (
     <section>
-      <AdminNav />
-      <h1 className="text-primary mb-2 text-2xl font-semibold">{t('admin.addAdmin')}</h1>
+      <h1 className="page-title mb-2">{t('admin.addAdmin')}</h1>
       <p className="mb-4">{t('admin.addAdminIntro')}</p>
       {create.error instanceof ApiError && create.error.code === 'MOBILE_TAKEN' && (
         <div className="mb-4">

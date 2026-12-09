@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, apiFetch } from '@/lib/api-client'
+import { resetCart } from '../cart/cart'
 
 export type ApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'BLOCKED'
 export type Role = 'CUSTOMER' | 'ADMIN'
@@ -18,6 +19,7 @@ export type Me = {
 }
 
 export type AddressFields = {
+  label?: string | null
   houseNumber: string
   buildingOrSociety: string
   locality: string
@@ -83,6 +85,7 @@ export function useLogout() {
   return useMutation({
     mutationFn: () => apiFetch('/api/auth/logout', { method: 'POST' }),
     onSettled: () => {
+      resetCart()
       queryClient.setQueryData(meQueryKey, null)
       queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' })
     },

@@ -17,7 +17,7 @@ export function AccountPage() {
   return (
     <section className="space-y-6">
       <div className="space-y-1">
-        <h1 className="text-primary text-2xl font-semibold">{t('account.title')}</h1>
+        <h1 className="page-title">{t('account.title')}</h1>
         <p className="font-medium">{me.fullName}</p>
         <p className="text-muted">{formatMobile(me.mobile)}</p>
       </div>

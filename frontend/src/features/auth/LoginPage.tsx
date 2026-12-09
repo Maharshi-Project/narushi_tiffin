@@ -39,7 +39,7 @@ export function LoginPage() {
 
   return (
     <section className="space-y-6">
-      <h1 className="text-primary text-2xl font-semibold">{t('login.title')}</h1>
+      <h1 className="page-title">{t('login.title')}</h1>
       {failure && <Alert tone="error">{failure}</Alert>}
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         <TextField

@@ -3,6 +3,7 @@ package com.narushi;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.narushi.auth.Role;
@@ -126,5 +127,24 @@ public abstract class IntegrationTest {
 
     protected static MockHttpServletRequestBuilder postAs(Session session, String url, Object... vars) {
         return post(url, vars).cookie(session.cookies()).with(csrf());
+    }
+
+    protected static MockHttpServletRequestBuilder postJson(Session session, String url, String json, Object... vars) {
+        return postAs(session, url, vars)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json);
+    }
+
+    protected static MockHttpServletRequestBuilder putJson(Session session, String url, String json, Object... vars) {
+        return put(url, vars)
+                .cookie(session.cookies())
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json);
+    }
+
+    /** A name no other test has used, for tables with unique names. */
+    protected static String unique(String name) {
+        return name + " " + UUID.randomUUID().toString().substring(0, 8);
     }
 }

@@ -15,7 +15,7 @@ import org.springframework.http.MediaType;
 class AddressTests extends IntegrationTest {
 
     private static final String OFFICE = """
-            {"houseNumber":"Office 12","buildingOrSociety":"Titanium City Centre",
+            {"label":"  Office ","houseNumber":"Office 12","buildingOrSociety":"Titanium City Centre",
              "locality":"Prahlad Nagar","cityArea":"West Ahmedabad","pincode":"380015"}
             """;
 
@@ -27,13 +27,15 @@ class AddressTests extends IntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(OFFICE))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.isDefault").value(false));
+                .andExpect(jsonPath("$.isDefault").value(false))
+                .andExpect(jsonPath("$.label").value("Office"));
 
         mvc.perform(getAs(customer, "/api/me/addresses"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(2)))
                 .andExpect(jsonPath("$[0].isDefault").value(true))
-                .andExpect(jsonPath("$[0].houseNumber").value("B-402"));
+                .andExpect(jsonPath("$[0].houseNumber").value("B-402"))
+                .andExpect(jsonPath("$[0].label").isEmpty());
     }
 
     @Test

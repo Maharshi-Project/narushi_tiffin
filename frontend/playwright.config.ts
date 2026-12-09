@@ -11,6 +11,8 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:4173',
     trace: 'retain-on-failure',
+    // The PWA service worker would send API calls past page.route() mocks (notably in WebKit).
+    serviceWorkers: 'block',
   },
   projects: [
     { name: 'iPhone SE (iOS, 320px)', use: { ...devices['iPhone SE'] } },

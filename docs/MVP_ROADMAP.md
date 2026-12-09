@@ -29,26 +29,29 @@ Build incrementally. Prioritize a reliable end-to-end order → confirm → deli
 
 ## Milestone 2 — Catalogue, delivery areas and menus
 
-- [ ] Catalogue: dishes (sabji/dal), bases with set size, extras with price; search; switch off.
-- [ ] Delivery areas by pincode with location charge; standard prices and default times in settings.
-- [ ] Admin menu builder: pick date, select catalogue items, per-item limit/availability, tiffin limit, deadline, closing time, late-order switch; draft/publish; close ordering.
-- [ ] Public published-menu endpoint and page (standard "From" prices, sold-out state).
-- [ ] Guest cart and menu context persistence through login.
+- [x] Catalogue: dishes (sabji/dal), bases with set size, extras with price; search; switch off.
+- [x] Delivery areas by pincode with location charge; standard prices and default times in settings.
+- [x] Admin menu builder: pick date, select catalogue items, per-item limit/availability, tiffin limit, deadline, closing time, late-order switch; draft/publish; close ordering.
+- [x] Public published-menu endpoint and page (standard "From" prices, sold-out state).
+- [x] Guest cart and menu context persistence through login.
+
+- [x] Admin dashboard (today's menu, approvals waiting, menus this week, catalogue and area counts); side-panel navigation for admin and customers; address labels (Home/Office/Work).
 
 **Exit:** Shared link opens a published menu for a guest; admin can publish menus for several days ahead.
 
 ## Milestone 3 — Ordering, confirmation and capacity
 
-- [ ] Tiffin builder: pair by pair, Half/Full, extras.
+- [x] Tiffin builder: pair by pair, Half/Full, extras (built in Milestone 2 with the guest cart).
 - [ ] Checkout: approved customer, served pincode, server-side pricing, snapshots, idempotency, order numbers.
 - [ ] `PLACED` / `LATE_PLACED` / refused by deadline and closing time.
-- [ ] Tiffin, dish and extra limits enforced transactionally; sold-out states.
+- [ ] Tiffin, dish and extra limits enforced transactionally; sold-out states from held quantities (Milestone 2 shows sold out only for unavailable items and zero limits).
+- [ ] Menu builder: items used by orders can only be switched unavailable, not removed; list affected customers.
 - [ ] Admin confirm single (with tiffin price change) / confirm all (with counts popup) / reject.
 - [ ] Customer cancel/edit of unconfirmed orders; change requests for confirmed orders; admin decisions; lapse at closing time.
 - [ ] Expiry of unconfirmed orders at end of menu date (sweep + startup + read-time).
 - [ ] Kitchen summary (tiffins, pairs per dish/base, pieces).
 - [ ] In-app notifications for order events.
-- [ ] Dashboard warnings for unconfirmed orders.
+- [ ] Dashboard: order counts and value, warnings for unconfirmed orders.
 
 **Exit:** Orders flow from placement to confirmation; concurrent orders cannot oversell; kitchen totals are accurate.
 

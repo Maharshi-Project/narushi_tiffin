@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { MapPin } from 'lucide-react'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Alert } from '@/components/ui/Alert'
 import { Badge } from '@/components/ui/Badge'
@@ -23,10 +23,13 @@ function AddressForm({ initial, onDone }: { initial?: Address; onDone: () => voi
   const { t } = useTranslation()
   const add = useAddAddress()
   const update = useUpdateAddress()
-  const { register, handleSubmit, formState, setError } = useForm<AddressValues>({
-    resolver: zodResolver(addressSchema),
-    defaultValues: initial,
-  })
+  const { register, handleSubmit, formState, setError, setValue, control } = useForm<AddressValues>(
+    {
+      resolver: zodResolver(addressSchema),
+      defaultValues: initial ? { ...initial, label: initial.label ?? '' } : undefined,
+    },
+  )
+  const label = useWatch({ control, name: 'label' })
   const onSubmit = handleSubmit((fields) => {
     const options = {
       onSuccess: onDone,
@@ -38,7 +41,12 @@ function AddressForm({ initial, onDone }: { initial?: Address; onDone: () => voi
   return (
     <Card>
       <form onSubmit={onSubmit} noValidate className="space-y-4">
-        <AddressFormFields register={register} errors={formState.errors} />
+        <AddressFormFields
+          register={register}
+          errors={formState.errors}
+          currentLabel={label}
+          onPickLabel={(label) => setValue('label', label, { shouldDirty: true })}
+        />
         <div className="flex flex-wrap gap-2">
           <Button type="submit" busy={add.isPending || update.isPending}>
             {t('account.save')}
@@ -61,6 +69,7 @@ function AddressCard({ address, onEdit }: { address: Address; onEdit: () => void
       <div className="flex gap-3">
         <MapPin aria-hidden className="text-muted mt-1 size-5 shrink-0" />
         <address className="not-italic">
+          {address.label && <strong className="block">{address.label}</strong>}
           {address.houseNumber}, {address.buildingOrSociety}
           <br />
           {address.locality}, {address.cityArea} – {address.pincode}

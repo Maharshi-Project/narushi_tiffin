@@ -13,6 +13,7 @@ const customer = {
 const admin = { ...customer, id: 'a1', fullName: 'Kitchen Admin', role: 'ADMIN', customer: null }
 const address = {
   id: 'ad1',
+  label: 'Home',
   houseNumber: 'B-402',
   buildingOrSociety: 'Shivalik Heights Co-operative Housing Society',
   locality: 'Satellite',
@@ -24,7 +25,98 @@ const address = {
 
 type Who = 'guest' | 'customer' | 'admin'
 
-async function mockApi(page: Page, who: Who) {
+const menuDate = '2026-12-10'
+const publicMenu = {
+  date: menuDate,
+  deadlineAt: `${menuDate}T05:00:00Z`,
+  closingAt: `${menuDate}T06:30:00Z`,
+  lateOrdersEnabled: true,
+  orderingState: 'OPEN',
+  standardPrices: { half: 60, full: 80 },
+  soldOut: false,
+  dishes: [
+    { id: 'sev', kind: 'SABJI', name: 'Sev Tomato', description: null, soldOut: false },
+    { id: 'mug', kind: 'DAL', name: 'Mug Dal', description: 'Yellow moong dal', soldOut: false },
+    { id: 'gobi', kind: 'SABJI', name: 'Pata Gobi', description: null, soldOut: true },
+  ],
+  bases: [
+    { id: 'roti', name: 'Roti', description: null, setSize: 4, soldOut: false },
+    { id: 'rice', name: 'Rice', description: null, setSize: null, soldOut: false },
+  ],
+  extras: [
+    { id: 'jamun', name: 'Gulab Jamun', description: '2 pieces', price: 15, soldOut: false },
+  ],
+}
+const catalogue = [
+  {
+    id: 'c1',
+    kind: 'SABJI',
+    name: 'Sev Tomato',
+    description: null,
+    setSize: null,
+    price: null,
+    active: true,
+  },
+  {
+    id: 'c2',
+    kind: 'BASE',
+    name: 'Roti',
+    description: 'Soft phulka',
+    setSize: 4,
+    price: null,
+    active: true,
+  },
+  {
+    id: 'c3',
+    kind: 'EXTRA',
+    name: 'Gulab Jamun',
+    description: null,
+    setSize: null,
+    price: 15,
+    active: false,
+  },
+]
+const adminMenu = {
+  date: menuDate,
+  status: 'PUBLISHED',
+  deadlineTime: '10:30',
+  closingTime: '12:00',
+  deadlineAt: publicMenu.deadlineAt,
+  closingAt: publicMenu.closingAt,
+  lateOrdersEnabled: true,
+  tiffinLimit: 60,
+  publishedAt: '2026-12-09T10:00:00Z',
+  orderingState: 'OPEN',
+  editable: true,
+  items: [
+    {
+      id: 'm1',
+      catalogueItemId: 'c1',
+      kind: 'SABJI',
+      name: 'Sev Tomato',
+      description: null,
+      setSize: null,
+      price: null,
+      catalogueActive: true,
+      itemLimit: 40,
+      available: true,
+    },
+    {
+      id: 'm2',
+      catalogueItemId: 'c2',
+      kind: 'BASE',
+      name: 'Roti',
+      description: null,
+      setSize: 4,
+      price: null,
+      catalogueActive: true,
+      itemLimit: null,
+      available: true,
+    },
+  ],
+}
+
+async function mockApi(page: Page, who: Who, withMenu = false) {
   await page.route('**/api/**', (route) => {
     const url = new URL(route.request().url())
     const json = (body: unknown, status = 200) => route.fulfill({ status, json: body })
@@ -38,6 +130,57 @@ async function mockApi(page: Page, who: Who) {
         return json({ code: 'SESSION_EXPIRED' }, 401)
       case '/api/me/addresses':
         return json([address, { ...address, id: 'ad2', isDefault: false, pincodeServed: true }])
+      case '/api/public/menus':
+        return json(
+          url.searchParams.get('empty')
+            ? []
+            : who === 'guest' && withMenu
+              ? [{ date: menuDate, orderingState: 'OPEN', soldOut: false }]
+              : [],
+        )
+      case `/api/public/menus/${menuDate}`:
+        return json(publicMenu)
+      case '/api/admin/dashboard':
+        return json({
+          today: menuDate,
+          customers: { pending: 3, pendingNewPincode: 1, approved: 42, blocked: 1 },
+          menuDays: [
+            { date: menuDate, status: 'PUBLISHED', orderingState: 'OPEN', itemCount: 6 },
+            { date: '2026-12-11', status: 'DRAFT', orderingState: 'OPEN', itemCount: 4 },
+            { date: '2026-12-12', status: null, orderingState: null, itemCount: 0 },
+          ],
+          catalogue: { dishes: 12, bases: 4, extras: 3 },
+          activeDeliveryAreas: 5,
+        })
+      case '/api/admin/menus':
+        return json([
+          {
+            date: menuDate,
+            status: 'PUBLISHED',
+            itemCount: 2,
+            deadlineTime: '10:30',
+            closingTime: '12:00',
+            orderingState: 'OPEN',
+          },
+        ])
+      case `/api/admin/menus/${menuDate}`:
+        return json(adminMenu)
+      case '/api/admin/catalogue':
+        return json(catalogue)
+      case '/api/admin/delivery-areas':
+        return json([
+          { id: 'd1', pincode: '380015', name: 'Satellite', locationCharge: 0, active: true },
+          { id: 'd2', pincode: '380058', name: 'Bopal', locationCharge: 10, active: false },
+        ])
+      case '/api/admin/settings':
+        return json({
+          defaultDeadlineTime: '10:30',
+          defaultClosingTime: '12:00',
+          standardHalfPrice: 60,
+          standardFullPrice: 80,
+          confirmedByText: '11:00',
+          whatsappNumber: '+919876543210',
+        })
       case '/api/admin/customers':
         return json([
           {
@@ -60,13 +203,22 @@ async function mockApi(page: Page, who: Who) {
 
 const pages: { path: string; who: Who; heading: string }[] = [
   { path: '/', who: 'guest', heading: 'Narushi Tiffin Service' },
+  { path: `/menu/${menuDate}`, who: 'guest', heading: 'Thursday, 10 December' },
+  { path: '/cart', who: 'guest', heading: 'Your cart' },
   { path: '/login', who: 'guest', heading: 'Log in' },
   { path: '/signup', who: 'guest', heading: 'Create your account' },
   { path: '/', who: 'customer', heading: 'Narushi Tiffin Service' },
   { path: '/account', who: 'customer', heading: 'My account' },
   { path: '/change-password', who: 'customer', heading: 'Set a new password' },
+  { path: '/admin', who: 'admin', heading: 'Dashboard' },
+  { path: '/admin/menus', who: 'admin', heading: 'Menus' },
+  { path: `/admin/menus/${menuDate}`, who: 'admin', heading: 'Menu for Thursday, 10 December' },
+  { path: '/admin/catalogue', who: 'admin', heading: 'Catalogue' },
   { path: '/admin/customers', who: 'admin', heading: 'Customers' },
+  { path: '/admin/delivery-areas', who: 'admin', heading: 'Delivery areas' },
+  { path: '/admin/settings', who: 'admin', heading: 'Settings' },
   { path: '/admin/team', who: 'admin', heading: 'Add an admin' },
+  { path: '/admin/account', who: 'admin', heading: 'My account' },
   { path: '/no-such-page', who: 'guest', heading: 'Page not found' },
 ]
 
@@ -104,11 +256,12 @@ for (const { path, who, heading } of pages) {
 
 test.describe('whole app', () => {
   test.beforeEach(async ({ page }) => {
-    await mockApi(page, 'guest')
+    await mockApi(page, 'guest', true)
   })
 
-  test('home page renders and reaches the API', async ({ page }) => {
+  test('home page shows the next menu and reaches the API', async ({ page }) => {
     await page.goto('/')
+    await expect(page.getByRole('heading', { name: 'Thursday, 10 December' })).toBeVisible()
     await expect(page.getByText('Connected to server')).toBeVisible()
   })
 
@@ -118,6 +271,18 @@ test.describe('whole app', () => {
     expect(viewport).toContain('width=device-width')
     expect(viewport).toContain('viewport-fit=cover')
     expect(viewport).not.toMatch(/user-scalable\s*=\s*(no|0)|maximum-scale/)
+  })
+
+  test('only the trimmed English + ₹ font is downloaded (UI_UX §9)', async ({ page }) => {
+    const fonts: number[] = []
+    page.on('response', async (response) => {
+      if (response.request().resourceType() === 'font') fonts.push((await response.body()).length)
+    })
+    await page.goto(`/menu/${menuDate}`)
+    await expect(page.getByText('from ₹60')).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    expect(fonts.length).toBeGreaterThan(0)
+    expect(fonts.reduce((a, b) => a + b, 0)).toBeLessThan(80_000)
   })
 
   test('form fields are at least 16px so iOS does not zoom on focus', async ({ page }) => {
@@ -134,6 +299,48 @@ test.describe('whole app', () => {
     await page.goto('/signup')
     await expect(page.getByLabel('Pincode')).toHaveAttribute('inputmode', 'numeric')
     await expect(page.getByLabel('Mobile number')).toHaveAttribute('inputmode', 'tel')
+  })
+
+  test('a shared menu link lets a guest build a tiffin and keeps the cart for login', async ({
+    page,
+  }) => {
+    await page.goto(`/menu/${menuDate}`)
+    const dish = page.getByRole('group', { name: 'Pair 1: Dish' })
+    const base = page.getByRole('group', { name: 'Pair 1: Base' })
+    await dish.getByRole('button', { name: /^Sev Tomato/ }).click()
+    await base.getByRole('button', { name: /^Roti/ }).click()
+    await page.getByRole('button', { name: 'Add Half tiffin to cart' }).click()
+    await page.getByRole('link', { name: /View cart/ }).click()
+    await expect(page.getByText('Sev Tomato + Roti')).toBeVisible()
+    await page.getByRole('link', { name: 'Log in to order' }).click()
+    await expect(page).toHaveURL(/\/login\?next=%2Fcart$/)
+    await page.goto('/cart')
+    await expect(page.getByText('Sev Tomato + Roti')).toBeVisible()
+  })
+
+  test('the side panel opens as a drawer on phones with the account at the bottom', async ({
+    page,
+  }) => {
+    await page.unroute('**/api/**')
+    await mockApi(page, 'admin')
+    await page.goto('/admin')
+    await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible()
+    const panel = page.locator('#side-panel')
+    const toggle = page.getByRole('button', { name: 'Open navigation' })
+    if (await toggle.isVisible()) {
+      await expect(panel).toBeHidden()
+      await toggle.click()
+    }
+    await expect(panel.getByRole('link', { name: 'Delivery areas' })).toBeVisible()
+    const account = panel.getByRole('link', { name: /Kitchen Admin/ })
+    // Pinned to the bottom of the panel, below the links (which scroll on short screens).
+    const panelBox = (await panel.boundingBox())!
+    const accountBox = (await account.boundingBox())!
+    const firstLink = (await panel.getByRole('link', { name: 'Dashboard' }).boundingBox())!
+    expect(accountBox.y).toBeGreaterThan(firstLink.y)
+    expect(panelBox.y + panelBox.height - (accountBox.y + accountBox.height)).toBeLessThan(24)
+    await panel.getByRole('link', { name: 'Delivery areas' }).click()
+    await expect(page.getByRole('heading', { name: 'Delivery areas', exact: true })).toBeVisible()
   })
 
   test('signed-out visitors are sent to login and come back afterwards', async ({ page }) => {

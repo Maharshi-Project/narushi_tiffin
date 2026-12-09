@@ -1,23 +1,58 @@
-import type { FieldErrors, UseFormRegister } from 'react-hook-form'
+import type { FieldErrors, FieldValues, Path, UseFormRegister } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
+import { ChoiceButton } from '@/components/ui/ChoiceButton'
 import { TextField } from '@/components/ui/TextField'
 import { useErrorText } from '@/lib/use-error-text'
 import type { AddressValues } from '../auth/schemas'
 
-type Props = {
-  // Register function and errors of whichever form embeds the address, scoped by `prefix`.
-  register: UseFormRegister<any> // eslint-disable-line @typescript-eslint/no-explicit-any
+const quickLabels = ['home', 'office', 'work'] as const
+
+type Props<T extends FieldValues> = {
+  /** Register function of whichever form embeds the address; fields are named `${prefix}${field}`. */
+  register: UseFormRegister<T>
   errors?: FieldErrors<AddressValues>
-  prefix?: string
+  prefix?: '' | 'address.'
+  /** The label typed so far, to highlight a matching quick pick. */
+  currentLabel?: string
+  onPickLabel: (label: string) => void
 }
 
 /** The address fields used at signup and in the address book (BUSINESS_RULES §2). */
-export function AddressFormFields({ register, errors, prefix = '' }: Props) {
+export function AddressFormFields<T extends FieldValues>({
+  register,
+  errors,
+  prefix = '',
+  currentLabel,
+  onPickLabel,
+}: Props<T>) {
   const { t } = useTranslation()
   const errorText = useErrorText()
-  const name = (field: keyof AddressValues) => `${prefix}${field}`
+  const name = (field: keyof AddressValues) => `${prefix}${field}` as Path<T>
   return (
     <>
+      <div className="space-y-2">
+        <TextField
+          label={t('fields.label')}
+          hint={t('fields.labelHint')}
+          maxLength={30}
+          error={errorText(errors?.label)}
+          {...register(name('label'))}
+        />
+        <div className="flex flex-wrap gap-2">
+          {quickLabels.map((key) => {
+            const text = t(`addressLabels.${key}`)
+            return (
+              <ChoiceButton
+                key={key}
+                selected={currentLabel?.trim().toLowerCase() === text.toLowerCase()}
+                onClick={() => onPickLabel(text)}
+              >
+                {text}
+              </ChoiceButton>
+            )
+          })}
+        </div>
+      </div>
       <TextField
         label={t('fields.houseNumber')}
         autoComplete="address-line1"
