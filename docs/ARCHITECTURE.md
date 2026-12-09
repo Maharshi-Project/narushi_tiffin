@@ -72,8 +72,9 @@ The frontend must not connect directly to PostgreSQL or use Supabase client APIs
     ├── /kitchen
     ├── /customers              # approval, block, password reset
     ├── /delivery-areas         # pincodes and location charges
-    ├── /billing                # weekly bills, finalise, adjustments
-    ├── /payments               # record payment against customer
+    ├── /billing                # one week's bills; finalise ready bills
+    ├── /billing/:billId        # one bill: finalise, adjustments, WhatsApp share
+    ├── /payments               # customers who owe; record payment against customer
     └── /settings               # standard prices, default times, UPI QR, WhatsApp
 ```
 
@@ -125,8 +126,8 @@ Each backend module should own its controller, DTO, service, repository and enti
 - `menu`: daily menus built from catalogue items, per-menu limits/availability, deadline, closing time, late-order switch, publishing.
 - `order`: tiffin/pair validation, placing, customer edit/cancel, change requests, confirmation (single with price change, confirm all), rejection, delivery marking, admin cancellation, expiry, snapshots, capacity.
 - `delivery`: delivery areas (pincodes), location charges, serviceability lookup.
-- `billing`: weekly bills, attaching delivered orders, finalising, adjustments, carry-forward, balances.
-- `payment`: admin-recorded payments, oldest-first allocation, UPI QR metadata/storage. No gateway or proof upload in MVP.
+- `billing`: weekly bills, attaching delivered orders, finalising, adjustments, carry-forward, balances, and admin-recorded payments with oldest-first allocation (payments and bills share one per-customer lock, so they live together). Reads order totals through the `BilledOrders` port that the order module implements.
+- `payment`: business UPI settings and the QR image (upload, validation, serving). No gateway or proof upload in MVP.
 - `notification`: in-app notification records; failures must not undo business operations.
 - `report`: kitchen summary and basic billing reports.
 - `settings`: standard prices, default deadline/closing time, "confirmed by" text, WhatsApp contact.
@@ -164,6 +165,8 @@ Public unauthenticated endpoints may return only published menu data for a reque
 ## 10. UPI QR image storage
 
 Admin uploads the original QR image to private or controlled object storage. Store the object key/path and safe metadata in `business_payment_settings`. Backend provides an authorized admin upload/update flow and a customer-readable QR image URL or streaming endpoint. Customers can view and download the original image. Validate file type/size, use generated object names, and do not accept arbitrary remote URLs. Keep the QR image accessible to customers only when payment instructions are shown; never expose storage credentials.
+
+Until the hosting ADR picks object storage, the original bytes are kept in the `stored_files` table and streamed by `GET /api/payment-info/qr` (authenticated, `?download=true` for an attachment) and `GET /api/admin/payment-settings/qr`. Only PNG, JPEG and WebP up to 2 MB are accepted, detected from the file's bytes.
 
 ## 11. Weekly billing and payments
 

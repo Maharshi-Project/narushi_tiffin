@@ -57,14 +57,14 @@ Build incrementally. Prioritize a reliable end-to-end order → confirm → deli
 
 ## Milestone 4 — Delivery, weekly billing and payments
 
-- [ ] Mark delivered: single, per pincode, all; dashboard warning for confirmed-not-delivered.
-- [ ] Admin cancellation with reasons.
-- [ ] Weekly bills (Monday–Saturday) created and updated as orders are delivered; customer views running bill.
-- [ ] Finalise bill; automatic credit for cancelled billed orders; manual adjustments; negative-balance carry-forward.
-- [ ] Record payments against customer; refuse overpayment; oldest-first allocation; settlement status.
-- [ ] Admin UPI QR upload, UPI ID/display name, enable/disable; customer view/download.
-- [ ] WhatsApp share for bills; outstanding banner for customers; unpaid list for admin.
-- [ ] In-app notification for finalised bills.
+- [x] Mark delivered: single, per pincode, all; dashboard warning for confirmed-not-delivered.
+- [x] Admin cancellation with reasons.
+- [x] Weekly bills (Monday–Saturday) created and updated as orders are delivered; customer views running bill.
+- [x] Finalise bill; automatic credit for cancelled billed orders; manual adjustments; negative-balance carry-forward.
+- [x] Record payments against customer; refuse overpayment; oldest-first allocation; settlement status.
+- [x] Admin UPI QR upload, UPI ID/display name, enable/disable; customer view/download.
+- [x] WhatsApp share for bills; outstanding banner for customers; unpaid list for admin.
+- [x] In-app notification for finalised bills.
 
 **Exit:** Delivered orders are billed correctly; customer downloads QR and pays outside the app; admin records verified payments.
 

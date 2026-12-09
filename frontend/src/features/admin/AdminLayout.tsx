@@ -1,6 +1,8 @@
 import {
   ChefHat,
   ClipboardList,
+  HandCoins,
+  IndianRupee,
   CookingPot,
   MessageSquareDiff,
   LayoutDashboard,
@@ -36,6 +38,8 @@ export function AdminLayout() {
         </span>
       ),
     },
+    { to: '/admin/billing', label: t('nav.billing'), icon: <IndianRupee /> },
+    { to: '/admin/payments', label: t('nav.payments'), icon: <HandCoins /> },
     { to: '/admin/menus', label: t('nav.menus'), icon: <NotebookText /> },
     { to: '/admin/catalogue', label: t('nav.catalogue'), icon: <CookingPot /> },
     { to: '/admin/customers', label: t('nav.customers'), icon: <Users /> },

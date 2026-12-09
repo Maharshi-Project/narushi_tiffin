@@ -15,6 +15,8 @@ interface ChangeRequestRepository extends JpaRepository<OrderChangeRequest, UUID
 
     List<OrderChangeRequest> findByOrderIdIn(Collection<UUID> orderIds);
 
+    Optional<OrderChangeRequest> findByOrderIdAndStatus(UUID orderId, ChangeRequestStatus status);
+
     boolean existsByOrderIdAndStatus(UUID orderId, ChangeRequestStatus status);
 
     List<OrderChangeRequest> findByStatusOrderByRequestedAtAsc(ChangeRequestStatus status);

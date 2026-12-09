@@ -39,6 +39,7 @@ export function AdminDashboardPage() {
   if (dashboard.isError) return <Alert tone="error">{t('genericError')}</Alert>
   const d = dashboard.data
   const today = d.menuDays.find((day) => day.date === d.today)
+  const undelivered = d.undelivered.reduce((sum, u) => sum + u.orders, 0)
 
   return (
     <section className="space-y-6">
@@ -54,6 +55,42 @@ export function AdminDashboardPage() {
             className="text-primary inline-flex min-h-11 items-center font-medium underline"
           >
             {t('admin.dashboard.reviewOrders')}
+          </Link>
+        </Alert>
+      )}
+      {undelivered > 0 && (
+        <Alert tone="error">
+          <p className="font-semibold">
+            {t('admin.dashboard.undelivered', { count: undelivered })}
+          </p>
+          <p>{t('admin.dashboard.undeliveredHint')}</p>
+          <ul className="flex flex-wrap gap-x-4">
+            {d.undelivered.map((u) => (
+              <li key={u.date}>
+                <Link
+                  to={`/admin/orders?date=${u.date}&show=CONFIRMED`}
+                  className="text-primary inline-flex min-h-11 items-center font-medium underline"
+                >
+                  {t('admin.dashboard.undeliveredDay', {
+                    date: formatDayShort(u.date),
+                    count: u.orders,
+                  })}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Alert>
+      )}
+      {d.billing.lastWeekOpenBills > 0 && (
+        <Alert>
+          <p className="font-semibold">
+            {t('admin.dashboard.lastWeekOpen', { count: d.billing.lastWeekOpenBills })}
+          </p>
+          <Link
+            to={`/admin/billing?week=${d.billing.lastWeekStart}`}
+            className="text-primary inline-flex min-h-11 items-center font-medium underline"
+          >
+            {t('admin.dashboard.openBills')}
           </Link>
         </Alert>
       )}
@@ -137,6 +174,37 @@ export function AdminDashboardPage() {
         </Card>
 
         <Card className="space-y-3">
+          <h2 className="text-lg font-semibold">{t('admin.dashboard.money')}</h2>
+          <div className="flex flex-wrap gap-x-8 gap-y-2">
+            <p>
+              <span className="font-semiwide block text-3xl font-bold tabular-nums">
+                {formatMoney(d.billing.owed)}
+              </span>
+              <span className="text-muted">{t('admin.dashboard.owed')}</span>
+            </p>
+            {d.billing.overdue > 0 && (
+              <p>
+                <span className="font-semiwide text-danger block text-3xl font-bold tabular-nums">
+                  {formatMoney(d.billing.overdue)}
+                </span>
+                <span className="text-muted">{t('admin.dashboard.overdue')}</span>
+              </p>
+            )}
+          </div>
+          {d.billing.customersOwing > 0 && (
+            <p>{t('admin.dashboard.customersOwing', { count: d.billing.customersOwing })}</p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Link to="/admin/payments" className={buttonVariants({ variant: 'secondary' })}>
+              {t('admin.dashboard.recordPayments')}
+            </Link>
+            <Link to="/admin/billing" className={buttonVariants({ variant: 'secondary' })}>
+              {t('admin.dashboard.openBills')}
+            </Link>
+          </div>
+        </Card>
+
+        <Card className="space-y-3">
           <h2 className="text-lg font-semibold">{t('admin.dashboard.waiting')}</h2>
           <p className="font-semiwide text-4xl font-bold">{d.customers.pending}</p>
           {d.customers.pendingNewPincode > 0 && (
@@ -209,8 +277,6 @@ export function AdminDashboardPage() {
           />
         </ul>
       </Card>
-
-      <p className="text-muted text-sm">{t('admin.dashboard.comingSoon')}</p>
     </section>
   )
 }

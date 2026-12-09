@@ -18,9 +18,19 @@ export type OrdersToday = {
   pendingChanges: number
 }
 
+export type BillingSnapshot = {
+  customersOwing: number
+  owed: number
+  overdue: number
+  lastWeekStart: string
+  lastWeekOpenBills: number
+}
+
 export type Dashboard = {
   today: string
   orders: OrdersToday
+  undelivered: { date: string; orders: number }[]
+  billing: BillingSnapshot
   customers: { pending: number; pendingNewPincode: number; approved: number; blocked: number }
   menuDays: MenuDay[]
   catalogue: { dishes: number; bases: number; extras: number }

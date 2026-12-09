@@ -1,7 +1,10 @@
 package com.narushi.order;
 
+import com.narushi.billing.BillingService;
+import com.narushi.billing.BillingService.CancelOutcome;
 import com.narushi.common.ApiException;
 import com.narushi.common.BusinessClock;
+import com.narushi.common.Texts;
 import com.narushi.customer.CustomerService;
 import com.narushi.customer.CustomerService.Contact;
 import com.narushi.menu.MenuService;
@@ -48,6 +51,7 @@ public class AdminOrderService {
     private final OrderViewMapper views;
     private final OrderSweeper sweeper;
     private final NotificationService notifications;
+    private final BillingService billing;
     private final BusinessClock clock;
 
     AdminOrderService(
@@ -61,6 +65,7 @@ public class AdminOrderService {
             OrderViewMapper views,
             OrderSweeper sweeper,
             NotificationService notifications,
+            BillingService billing,
             BusinessClock clock) {
         this.orders = orders;
         this.changeRequests = changeRequests;
@@ -72,6 +77,7 @@ public class AdminOrderService {
         this.views = views;
         this.sweeper = sweeper;
         this.notifications = notifications;
+        this.billing = billing;
         this.clock = clock;
     }
 
@@ -198,6 +204,131 @@ public class AdminOrderService {
                 "Your order for " + Texts.day(menu.date()) + " is confirmed. Total "
                         + Texts.money(order.getTotalAmount()) + ".",
                 link(order));
+    }
+
+    // --- Delivery and admin cancellation (BUSINESS_RULES §7, §10) ------------------------------------------------
+
+    /** Marks one confirmed order delivered; it joins the customer's open bill for its week. */
+    @Transactional
+    AdminOrderView deliver(UUID orderId, UUID adminId) {
+        sweeper.sweepIfDue();
+        CustomerOrder order = order(orderId);
+        if (order.getStatus() != OrderStatus.CONFIRMED) {
+            throw ApiException.conflict(
+                    "ORDER_NOT_CONFIRMED",
+                    order.getStatus() == OrderStatus.DELIVERED
+                            ? "This order is already marked delivered."
+                            : "Only confirmed orders can be marked delivered.");
+        }
+        OrderableMenu menu = menus.orderableById(order.getMenuId());
+        if (menu.date().isAfter(clock.today())) {
+            throw ApiException.conflict(
+                    "DELIVERY_TOO_EARLY", "Orders can be marked delivered from " + Texts.day(menu.date()) + ".");
+        }
+        deliver(order, menu, adminId, null);
+        return adminViews(List.of(order), true).getFirst();
+    }
+
+    /**
+     * Marks the listed orders delivered: the admin's current view of one menu, perhaps filtered to a pincode. Only
+     * those still CONFIRMED on this menu are changed, so an order cancelled meanwhile is left alone.
+     */
+    @Transactional
+    int deliverMany(LocalDate date, UUID adminId, List<UUID> orderIds) {
+        sweeper.sweepIfDue();
+        OrderableMenu menu = menu(date);
+        if (menu.date().isAfter(clock.today())) {
+            throw ApiException.conflict(
+                    "DELIVERY_TOO_EARLY", "Orders can be marked delivered from " + Texts.day(menu.date()) + ".");
+        }
+        List<CustomerOrder> due = orders.findAllById(orderIds).stream()
+                .filter(o -> o.getMenuId().equals(menu.id()) && o.getStatus() == OrderStatus.CONFIRMED)
+                // One billing lock per customer, always taken in the same order.
+                .sorted(Comparator.comparing(CustomerOrder::getCustomerId).thenComparing(CustomerOrder::getOrderNumber))
+                .toList();
+        for (CustomerOrder order : due) {
+            deliver(order, menu, adminId, "Marked delivered with others");
+        }
+        return due.size();
+    }
+
+    private void deliver(CustomerOrder order, OrderableMenu menu, UUID adminId, String note) {
+        Instant now = now();
+        UUID billId = billing.billForDelivery(order.getCustomerId(), menu.date());
+        order.deliver(adminId, billId, now);
+        closePendingRequest(order, adminId, "The order was delivered", now);
+        history.save(new OrderStatusHistory(
+                order.getId(), OrderStatus.CONFIRMED, OrderStatus.DELIVERED, adminId, note, now));
+    }
+
+    /**
+     * The admin cancels any order that is not already final, with a reason (BUSINESS_RULES §7). A delivered order
+     * leaves its open bill, or stays on its finalised bill with a credit for its amount (§10).
+     */
+    @Transactional
+    AdminOrderView cancel(UUID orderId, UUID adminId, String reason) {
+        sweeper.sweepIfDue();
+        CustomerOrder order = order(orderId);
+        OrderStatus from = order.getStatus();
+        if (!(from.unconfirmed() || from == OrderStatus.CONFIRMED || from == OrderStatus.DELIVERED)) {
+            throw ApiException.conflict(
+                    "ORDER_NOT_CANCELLABLE",
+                    "This order is " + from.name().toLowerCase().replace('_', ' ') + " already.");
+        }
+        OrderableMenu menu = menus.orderableById(order.getMenuId());
+        Instant now = now();
+        order.cancel(adminId, reason, now);
+        closePendingRequest(order, adminId, "The order was cancelled", now);
+        String billNote = "";
+        if (order.getBillId() != null) {
+            UUID billId = order.getBillId();
+            CancelOutcome outcome = billing.orderCancelled(
+                    order.getCustomerId(),
+                    billId,
+                    order.getId(),
+                    order.getOrderNumber(),
+                    order.getTotalAmount(),
+                    adminId);
+            if (outcome.staysOnBill()) {
+                billNote = outcome.credited().signum() > 0
+                        ? " " + Texts.money(outcome.credited()) + " is credited to bill " + outcome.billNumber() + "."
+                        : "";
+            } else {
+                order.detachFromBill();
+                orders.flush();
+                billing.dropIfEmpty(billId);
+            }
+        }
+        history.save(new OrderStatusHistory(
+                order.getId(), from, OrderStatus.CANCELLED, adminId, order.getCancelReason() + billNote, now));
+        notifications.notify(
+                order.getCustomerId(),
+                NotificationType.ORDER_CANCELLED,
+                "Order " + order.getOrderNumber() + " cancelled",
+                "Your order for " + Texts.day(menu.date()) + " was cancelled. Reason: " + order.getCancelReason()
+                        + billNote,
+                link(order));
+        return adminViews(List.of(order), true).getFirst();
+    }
+
+    /** A pending change request is moot once the order is delivered or cancelled. */
+    private void closePendingRequest(CustomerOrder order, UUID adminId, String why, Instant now) {
+        changeRequests
+                .findByOrderIdAndStatus(order.getId(), ChangeRequestStatus.PENDING)
+                .ifPresent(r -> r.decide(ChangeRequestStatus.LAPSED, adminId, why, now));
+    }
+
+    /** One day with confirmed orders nobody marked delivered. */
+    public record UndeliveredDay(LocalDate date, long orders) {}
+
+    /** Days before today with confirmed orders nobody marked delivered (dashboard warning). */
+    @Transactional(readOnly = true)
+    public List<UndeliveredDay> undeliveredDays() {
+        return orders.undeliveredDaysBefore(clock.today()).stream()
+                .map(r -> new UndeliveredDay(
+                        r[0] instanceof LocalDate d ? d : ((java.sql.Date) r[0]).toLocalDate(),
+                        ((Number) r[1]).longValue()))
+                .toList();
     }
 
     // --- Change requests -------------------------------------------------------------------------------------------

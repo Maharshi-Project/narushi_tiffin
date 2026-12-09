@@ -9,6 +9,8 @@ const order = {
   status: 'CONFIRMED',
   placedAt: '2026-12-10T03:30:00Z',
   confirmedAt: '2026-12-10T04:00:00Z',
+  deliveredAt: null,
+  billId: null,
   deadlineAt: '2026-12-10T05:00:00Z',
   closingAt: '2026-12-10T06:30:00Z',
   addressId: 'ad1',
@@ -180,6 +182,87 @@ const adminMenu = {
   ],
 }
 
+const bill = {
+  id: 'b1',
+  billNumber: 'W50-2026-C0007',
+  weekStart: '2026-12-07',
+  weekEnd: '2026-12-12',
+  status: 'FINALISED',
+  ordersTotal: 410,
+  adjustmentsTotal: -20,
+  total: 390,
+  paid: 200,
+  balance: 190,
+  settlement: 'PARTIALLY_PAID',
+  finalisedAt: '2026-12-13T05:00:00Z',
+}
+const billDetail = (forAdmin: boolean) => ({
+  bill,
+  orders: [
+    {
+      orderId: 'o1',
+      orderNumber: '081226-004',
+      menuDate: '2026-12-08',
+      status: 'DELIVERED',
+      half: 2,
+      full: 1,
+      extras: 1,
+      total: 225,
+    },
+    {
+      orderId: 'o2',
+      orderNumber: '091226-011',
+      menuDate: '2026-12-09',
+      status: 'CANCELLED',
+      half: 0,
+      full: 2,
+      extras: 0,
+      total: 185,
+    },
+  ],
+  adjustments: [
+    {
+      id: 'a1',
+      kind: 'MANUAL',
+      amount: -20,
+      reason: 'Delivered late on Tuesday because of rain',
+      createdAt: '2026-12-13T05:00:00Z',
+    },
+  ],
+  payments: [
+    {
+      paymentId: 'p1',
+      paidOn: '2026-12-13',
+      method: 'UPI',
+      reference: 'UTR 4402 1188',
+      amount: 200,
+      paymentAmount: 250,
+    },
+  ],
+  customer: forAdmin ? contact : null,
+  waitingOrders: 0,
+  finaliseBlock: forAdmin ? 'This bill is already finalised.' : null,
+})
+const payment = {
+  id: 'p1',
+  customer: contact,
+  amount: 250,
+  method: 'UPI',
+  paidOn: '2026-12-13',
+  reference: 'UTR 4402 1188',
+  notes: null,
+  recordedAt: '2026-12-13T06:00:00Z',
+  allocations: [
+    { billId: 'b0', billNumber: 'W49-2026-C0007', amount: 50 },
+    { billId: 'b1', billNumber: 'W50-2026-C0007', amount: 200 },
+  ],
+}
+// A 1×1 PNG standing in for the uploaded UPI QR.
+const qrPng = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+)
+
 async function mockApi(page: Page, who: Who, withMenu = false) {
   await page.route('**/api/**', (route) => {
     const url = new URL(route.request().url())
@@ -216,9 +299,128 @@ async function mockApi(page: Page, who: Who, withMenu = false) {
             },
           ],
         })
+      case '/api/bills':
+        return json({
+          owed: 260,
+          overdue: 190,
+          bills: [
+            {
+              ...bill,
+              id: 'b2',
+              billNumber: 'W51-2026-C0007',
+              weekStart: '2026-12-14',
+              weekEnd: '2026-12-19',
+              status: 'OPEN',
+              ordersTotal: 70,
+              adjustmentsTotal: 0,
+              total: 70,
+              paid: 0,
+              balance: 70,
+              settlement: 'UNPAID',
+              finalisedAt: null,
+            },
+            bill,
+          ],
+        })
+      case '/api/bills/b1':
+        return json(billDetail(false))
+      case '/api/payment-info':
+        return json({
+          enabled: true,
+          displayName: 'Narushi Tiffin Service',
+          upiId: 'narushitiffin@okaxis',
+          hasQr: true,
+          qrVersion: 'abcd1234',
+          whatsappNumber: '+919876543210',
+        })
+      case '/api/payment-info/qr':
+      case '/api/admin/payment-settings/qr':
+        return route.fulfill({ status: 200, contentType: 'image/png', body: qrPng })
+      case '/api/admin/payment-settings':
+        return json({
+          upiId: 'narushitiffin@okaxis',
+          displayName: 'Narushi Tiffin Service',
+          enabled: true,
+          hasQr: true,
+          qrFilename: 'upi-qr.png',
+          qrVersion: 'abcd1234',
+        })
+      case '/api/admin/bills':
+        return json({
+          weekStart: '2026-12-07',
+          weekEnd: '2026-12-12',
+          total: 1240,
+          paid: 400,
+          balance: 840,
+          bills: [
+            {
+              bill,
+              customer: contact,
+              waitingOrders: 0,
+              finaliseBlock: 'This bill is already finalised.',
+            },
+            {
+              bill: {
+                ...bill,
+                id: 'b3',
+                billNumber: 'W50-2026-C0012',
+                status: 'OPEN',
+                total: 850,
+                paid: 200,
+                balance: 650,
+              },
+              customer: {
+                ...contact,
+                id: 'c2',
+                customerCode: 'C0012',
+                fullName: 'Hemangini Bhattacharya-Desai',
+              },
+              waitingOrders: 2,
+              finaliseBlock: '2 orders from this week are not delivered yet.',
+            },
+          ],
+        })
+      case '/api/admin/bills/b1':
+        return json(billDetail(true))
+      case '/api/admin/debtors':
+        return json([
+          {
+            customer: contact,
+            owed: 260,
+            overdue: 190,
+            oldestUnpaidWeek: '2026-12-07',
+            unpaidBills: 2,
+          },
+          {
+            customer: {
+              ...contact,
+              id: 'c2',
+              customerCode: 'C0012',
+              fullName: 'Hemangini Bhattacharya-Desai',
+            },
+            owed: 70,
+            overdue: 0,
+            oldestUnpaidWeek: '2026-12-14',
+            unpaidBills: 1,
+          },
+        ])
+      case '/api/admin/payments':
+        return json([payment])
+      case '/api/admin/customers/c1/account':
+        return json({ customer: contact, owed: 260, bills: [bill], payments: [payment] })
       case '/api/notifications/read-all':
         return route.fulfill({ status: 204 })
       case '/api/admin/orders':
+        if (url.searchParams.get('status') === 'CONFIRMED') {
+          return json([
+            { order, customer: contact, history: [] },
+            {
+              order: { ...order, id: 'o4', orderNumber: '101226-020' },
+              customer: contact,
+              history: [],
+            },
+          ])
+        }
         return json([
           {
             order: { ...order, status: 'PLACED', canRequestChange: false },
@@ -280,6 +482,14 @@ async function mockApi(page: Page, who: Who, withMenu = false) {
             { date: '2026-12-11', status: 'DRAFT', orderingState: 'OPEN', itemCount: 4 },
             { date: '2026-12-12', status: null, orderingState: null, itemCount: 0 },
           ],
+          undelivered: [{ date: '2026-12-09', orders: 3 }],
+          billing: {
+            customersOwing: 9,
+            owed: 4280,
+            overdue: 1650,
+            lastWeekStart: '2026-11-30',
+            lastWeekOpenBills: 2,
+          },
           catalogue: { dishes: 12, bases: 4, extras: 3 },
           activeDeliveryAreas: 5,
         })
@@ -345,11 +555,18 @@ const pages: { path: string; who: Who; heading: string }[] = [
   { path: '/orders/o1/change', who: 'customer', heading: 'Ask to change order 101226-001' },
   { path: `/checkout/${menuDate}`, who: 'customer', heading: 'Checkout' },
   { path: '/notifications', who: 'customer', heading: 'Notifications' },
+  { path: '/my-bills', who: 'customer', heading: 'My bills' },
+  { path: '/my-bills/b1', who: 'customer', heading: 'Mon, 7 Dec to Sat, 12 Dec' },
   { path: '/change-password', who: 'customer', heading: 'Set a new password' },
   { path: '/admin', who: 'admin', heading: 'Dashboard' },
   { path: '/admin/orders?date=2026-12-10', who: 'admin', heading: 'Orders' },
   { path: '/admin/kitchen?date=2026-12-10', who: 'admin', heading: 'Kitchen' },
   { path: '/admin/change-requests', who: 'admin', heading: 'Change requests' },
+  { path: '/admin/billing?week=2026-12-07', who: 'admin', heading: 'Bills' },
+  { path: '/admin/billing/b1', who: 'admin', heading: 'Asha Patel' },
+  { path: '/admin/payments', who: 'admin', heading: 'Payments' },
+  { path: '/admin/payments?customer=c1', who: 'admin', heading: 'Payment from Asha Patel' },
+  { path: '/admin/orders?date=2026-12-10&show=CONFIRMED', who: 'admin', heading: 'Orders' },
   { path: '/admin/menus', who: 'admin', heading: 'Menus' },
   { path: `/admin/menus/${menuDate}`, who: 'admin', heading: 'Menu for Thursday, 10 December' },
   { path: '/admin/catalogue', who: 'admin', heading: 'Catalogue' },

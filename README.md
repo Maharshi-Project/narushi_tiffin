@@ -74,6 +74,8 @@ Local admin login: mobile `99999 99999`, password `admin-local-only` (you will b
 
 To see a menu end to end: as the admin, add your pincodes under **Delivery areas**, add dishes, bases and extras under **Catalogue**, then open a day under **Menus**, pick items and **Publish**. The home page (logged out) then shows that menu with the tiffin builder and cart. To order, sign up as a customer, approve them in **Customers** (their pincode must be a delivery area), check out from the cart, then confirm the order under **Orders**; **Kitchen** shows what to cook.
 
+To bill a week: on or after the menu day, mark confirmed orders delivered under **Orders** (one at a time, or **Mark N delivered** with the Confirmed filter, optionally for one pincode). Each customer's bill for the week appears under **Bills** and under **My bills** for the customer. After Saturday, **Finalise ready bills**, open a bill to add a credit or charge or **Share on WhatsApp**, and record money received under **Payments**. Upload the business UPI QR under **Settings** and turn on **Show to customers** so it appears on customers' bills.
+
 **On your phone:** run the frontend with `npm run dev -- --host` and open `http://<your-mac-ip>:5173` on the same Wi-Fi (`ipconfig getifaddr en0` shows the IP). API calls go through the dev server, so nothing else needs configuring. Installing to the home screen needs HTTPS, so test that after deployment.
 
 API docs: http://localhost:8080/swagger-ui.html.

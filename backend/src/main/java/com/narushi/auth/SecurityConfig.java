@@ -84,6 +84,8 @@ class SecurityConfig {
                                 "/api/me/addresses",
                                 "/api/orders/**",
                                 "/api/orders",
+                                "/api/bills/**",
+                                "/api/bills",
                                 "/api/notifications/**",
                                 "/api/notifications")
                         .hasRole(Role.CUSTOMER.name())

@@ -50,6 +50,8 @@ export const order = {
   status: 'PLACED',
   placedAt: '2026-12-10T03:30:00Z',
   confirmedAt: null,
+  deliveredAt: null,
+  billId: null,
   deadlineAt: '2026-12-10T05:00:00Z',
   closingAt: '2026-12-10T06:30:00Z',
   addressId: 'ad1',
@@ -79,4 +81,83 @@ export const order = {
   canCancel: true,
   canRequestChange: false,
   changeRequest: null,
+}
+
+export const contact = {
+  id: 'c1',
+  customerCode: 'C0007',
+  fullName: 'Asha Patel',
+  mobile: '+919876543210',
+}
+
+export const billSummary = {
+  id: 'b1',
+  billNumber: 'W50-2026-C0007',
+  weekStart: '2026-12-07',
+  weekEnd: '2026-12-12',
+  status: 'FINALISED',
+  ordersTotal: 210,
+  adjustmentsTotal: -20,
+  total: 190,
+  paid: 100,
+  balance: 90,
+  settlement: 'PARTIALLY_PAID',
+  finalisedAt: '2026-12-13T05:00:00Z',
+}
+
+export const billDetail = {
+  bill: billSummary,
+  orders: [
+    {
+      orderId: 'o1',
+      orderNumber: '081226-004',
+      menuDate: '2026-12-08',
+      status: 'DELIVERED',
+      half: 2,
+      full: 0,
+      extras: 0,
+      total: 140,
+    },
+    {
+      orderId: 'o2',
+      orderNumber: '091226-002',
+      menuDate: '2026-12-09',
+      status: 'DELIVERED',
+      half: 1,
+      full: 0,
+      extras: 0,
+      total: 70,
+    },
+  ],
+  adjustments: [
+    {
+      id: 'a1',
+      kind: 'MANUAL',
+      amount: -20,
+      reason: 'Late delivery on Tuesday',
+      createdAt: '2026-12-13T05:00:00Z',
+    },
+  ],
+  payments: [
+    {
+      paymentId: 'p1',
+      paidOn: '2026-12-13',
+      method: 'UPI',
+      reference: 'UTR1',
+      amount: 100,
+      paymentAmount: 100,
+    },
+  ],
+  customer: null,
+  waitingOrders: 0,
+  finaliseBlock: null,
+}
+
+export const paymentInfo = {
+  enabled: true,
+  displayName: 'Narushi Tiffin',
+  upiId: 'narushi@okbank',
+  hasQr: true,
+  qrVersion: 'abcd1234',
+  whatsappNumber: '+919800000000',
 }

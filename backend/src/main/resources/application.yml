@@ -17,6 +17,11 @@ spring:
         default_batch_fetch_size: 50
   flyway:
     locations: classpath:db/migration
+  servlet:
+    multipart:
+      # The UPI QR upload; the service itself refuses images over 2 MB with a clear message.
+      max-file-size: 3MB
+      max-request-size: 3MB
 
 server:
   port: ${PORT:8080}

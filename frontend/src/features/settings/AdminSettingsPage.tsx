@@ -13,6 +13,7 @@ import { applyServerFieldErrors } from '@/lib/form-errors'
 import { moneyText, timeText } from '@/lib/form-fields'
 import { formatMobile, normaliseMobile } from '@/lib/mobile'
 import { useErrorText } from '@/lib/use-error-text'
+import { UpiSettings } from '../billing/UpiSettings'
 import { type BusinessSettings, useSaveSettings, useSettings } from './api'
 
 const schema = z
@@ -133,6 +134,7 @@ export function AdminSettingsPage() {
       {settings.isPending && <p className="text-muted">{t('loading')}</p>}
       {settings.isError && <Alert tone="error">{t('genericError')}</Alert>}
       {settings.data && <SettingsForm settings={settings.data} />}
+      <UpiSettings />
       <Card className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold">{t('admin.settings.team')}</h2>
         <Link to="/admin/team" className={buttonVariants({ variant: 'secondary' })}>

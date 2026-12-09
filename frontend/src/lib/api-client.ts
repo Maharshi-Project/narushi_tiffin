@@ -74,7 +74,9 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   const method = options.method ?? 'GET'
   const send = async (forceCsrf = false) => {
     const headers: Record<string, string> = { Accept: 'application/json' }
-    if (options.body !== undefined) headers['Content-Type'] = 'application/json'
+    const isForm = options.body instanceof FormData
+    // A FormData body sets its own multipart Content-Type with the boundary.
+    if (options.body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
     if (!SAFE_METHODS.has(method)) {
       const token = await ensureCsrfToken(forceCsrf)
       if (token) headers['X-XSRF-TOKEN'] = token
@@ -83,7 +85,12 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
       method,
       credentials: 'same-origin',
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body:
+        options.body === undefined
+          ? undefined
+          : options.body instanceof FormData
+            ? options.body
+            : JSON.stringify(options.body),
     })
   }
 

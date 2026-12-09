@@ -36,7 +36,10 @@
     "notifications": "Notifications",
     "adminOrders": "Orders",
     "kitchen": "Kitchen",
-    "changeRequests": "Change requests"
+    "changeRequests": "Change requests",
+    "myBills": "My bills",
+    "billing": "Bills",
+    "payments": "Payments"
   },
   "home": {
     "welcome": "Fresh lunch tiffins from our home kitchen, delivered to your door.",
@@ -73,7 +76,8 @@
     "priceRequired": "Enter the price of this extra",
     "time": "Enter a time like 10:30",
     "wholeNumber": "Enter a whole number, or leave it empty",
-    "deadlineAfterClosing": "The deadline must not be after the closing time"
+    "deadlineAfterClosing": "The deadline must not be after the closing time",
+    "qrTooLarge": "Use an image up to 2 MB"
   },
   "login": {
     "title": "Log in",
@@ -170,7 +174,6 @@
       "dishes": "Dishes",
       "bases": "Bases",
       "extras": "Extras",
-      "comingSoon": "Delivery and billing numbers will appear here once billing is ready.",
       "ordersToday": "Today's orders",
       "unconfirmed_one": "{{count}} unconfirmed order",
       "unconfirmed_other": "{{count}} unconfirmed orders",
@@ -180,7 +183,20 @@
       "reviewOrders": "Review orders",
       "pendingChanges_one": "{{count}} change request waiting",
       "pendingChanges_other": "{{count}} change requests waiting",
-      "kitchen": "Kitchen summary"
+      "kitchen": "Kitchen summary",
+      "undelivered_one": "{{count}} confirmed order not marked delivered",
+      "undelivered_other": "{{count}} confirmed orders not marked delivered",
+      "undeliveredDay": "{{date}}: {{count}}",
+      "undeliveredHint": "Unmarked orders are not billed.",
+      "money": "Money to collect",
+      "owed": "To collect",
+      "overdue": "From final bills",
+      "customersOwing_one": "{{count}} customer owes money",
+      "customersOwing_other": "{{count}} customers owe money",
+      "lastWeekOpen_one": "{{count}} bill from last week is not finalised",
+      "lastWeekOpen_other": "{{count}} bills from last week are not finalised",
+      "openBills": "Open bills",
+      "recordPayments": "Record payments"
     },
     "catalogue": {
       "title": "Catalogue",
@@ -247,7 +263,25 @@
       "save": "Save settings",
       "saved": "Settings saved.",
       "team": "Admins",
-      "teamLink": "Manage admins"
+      "teamLink": "Manage admins",
+      "upi": {
+        "title": "UPI payments",
+        "intro": "Customers see this QR and UPI ID on their bills.",
+        "displayName": "Name shown to customers",
+        "upiId": "UPI ID",
+        "show": "Show to customers",
+        "shown": "Shown",
+        "hidden": "Hidden",
+        "qr": "QR image",
+        "upload": "Upload QR image",
+        "replace": "Replace QR image",
+        "qrHint": "The original image from your bank or UPI app. PNG, JPEG or WebP, up to 2 MB.",
+        "noQr": "No QR uploaded yet.",
+        "save": "Save UPI details",
+        "saved": "UPI details saved.",
+        "uploaded": "QR image uploaded.",
+        "qrAlt": "Your UPI QR code"
+      }
     },
     "menus": {
       "title": "Menus",
@@ -350,7 +384,25 @@
       "confirmAllTitle_one": "Confirm {{count}} placed order?",
       "confirmAllTitle_other": "Confirm {{count}} placed orders?",
       "confirmedCount_one": "{{count}} order confirmed.",
-      "confirmedCount_other": "{{count}} orders confirmed."
+      "confirmedCount_other": "{{count}} orders confirmed.",
+      "markDelivered": "Mark delivered",
+      "deliverShown_one": "Mark {{count}} delivered",
+      "deliverShown_other": "Mark {{count}} delivered",
+      "deliverTitle_one": "Mark {{count}} order delivered?",
+      "deliverTitle_other": "Mark {{count}} orders delivered?",
+      "deliverBody": "They join each customer's bill for this week.",
+      "deliverPincode": "Only orders for pincode {{pincode}}.",
+      "deliverDo": "Mark delivered",
+      "deliveredCount_one": "{{count}} order marked delivered.",
+      "deliveredCount_other": "{{count}} orders marked delivered.",
+      "notYet": "Orders can be marked delivered from their day.",
+      "cancelOrder": "Cancel order",
+      "cancelReason": "Reason (shown to the customer)",
+      "cancelDo": "Cancel this order",
+      "keep": "Keep order",
+      "whatsappCancel": "Narushi Tiffin: your order {{number}} for {{date}} is cancelled. {{reason}}",
+      "seeBill": "See bill",
+      "cancelBilled": "This order is on a bill. Cancelling takes it off a running bill, or adds a credit to a final one."
     },
     "kitchen": {
       "title": "Kitchen",
@@ -375,6 +427,71 @@
       "approve": "Approve",
       "reject": "Reject",
       "reason": "Note to the customer (optional)"
+    },
+    "billing": {
+      "title": "Bills",
+      "intro": "Weekly bills, Monday to Saturday. Finalise them after the week ends, then share them on WhatsApp.",
+      "week": "Week of",
+      "previousWeek": "Previous week",
+      "nextWeek": "Next week",
+      "totals": "Billed {{total}}, paid {{paid}}, to collect {{balance}}",
+      "empty": "No bills this week. A bill starts when an order is marked delivered.",
+      "finaliseAll": "Finalise ready bills",
+      "finaliseAllTitle": "Finalise the ready bills for this week?",
+      "finaliseAllBody": "Bills with orders still to deliver are skipped. Each customer gets a notification with their total.",
+      "finaliseAllDo": "Finalise",
+      "finalisedCount_one": "{{count}} bill finalised.",
+      "finalisedCount_other": "{{count}} bills finalised.",
+      "skipped": "Not finalised",
+      "waiting_one": "{{count}} order to deliver",
+      "waiting_other": "{{count}} orders to deliver",
+      "back": "Bills for this week",
+      "finalise": "Finalise bill",
+      "finaliseTitle": "Finalise bill {{number}}?",
+      "finaliseBody": "After this, only credits and charges change it. The customer gets a notification.",
+      "share": "Share on WhatsApp",
+      "whatsappText": "Narushi Tiffin bill {{number}}\n{{from}} to {{to}}\nTotal {{total}}\nPaid {{paid}}\nTo pay {{balance}}\n\nSee it in the app: {{link}}",
+      "recordPayment": "Record payment",
+      "adjustTitle": "Add a credit or charge",
+      "credit": "Credit",
+      "charge": "Charge",
+      "amount": "Amount (₹)",
+      "reason": "Reason (the customer sees it)",
+      "addAdjustment": "Add to bill",
+      "adjustmentAdded": "Added to the bill.",
+      "noneReady": "No bills are ready to finalise. A bill is ready once its week is over and every order in it is delivered."
+    },
+    "payments": {
+      "title": "Payments",
+      "intro": "Record money after checking the screenshot or the cash. It goes to the oldest unpaid bill first.",
+      "owing": "Customers who owe",
+      "search": "Search by name, code or mobile",
+      "noneOwing": "Nobody owes anything right now.",
+      "noMatch": "No customer matches.",
+      "owes": "Owes {{amount}}",
+      "overdue": "{{amount}} from final bills",
+      "since": "Unpaid since the week of {{date}}",
+      "remind": "Remind on WhatsApp",
+      "remindText": "Narushi Tiffin: a gentle reminder that {{amount}} is due on your tiffin bill. Thank you!",
+      "record": "Record payment",
+      "recordFor": "Payment from {{name}}",
+      "owesNow": "Owes {{amount}} now",
+      "owesNothing": "Owes nothing right now.",
+      "amount": "Amount received (₹)",
+      "amountHint": "Up to {{amount}}",
+      "method": "Paid by",
+      "paidOn": "Date paid",
+      "reference": "UPI reference (optional)",
+      "notes": "Notes (optional)",
+      "save": "Record payment",
+      "saved": "Payment of {{amount}} recorded.",
+      "appliedTo": "Applied to {{bills}}",
+      "recent": "Recent payments",
+      "noPayments": "No payments recorded yet.",
+      "history": "Payments",
+      "bills": "Bills",
+      "back": "Customers who owe",
+      "tooMuch": "That is more than they owe."
     }
   },
   "addressLabels": {
@@ -524,7 +641,8 @@
     "sendRequest": "Send request",
     "back": "Back to the order",
     "pairs": "{{pairs}}",
-    "each": "{{price}} each"
+    "each": "{{price}} each",
+    "seeBill": "See this week's bill"
   },
   "notifications": {
     "title": "Notifications",
@@ -532,5 +650,65 @@
     "open": "Open notifications, {{count}} unread",
     "view": "View"
   },
-  "appShortName": "Narushi Tiffin"
+  "appShortName": "Narushi Tiffin",
+  "bills": {
+    "title": "My bills",
+    "intro": "One bill a week, Monday to Saturday. Pay by UPI or cash and send us the screenshot on WhatsApp.",
+    "empty": "No bills yet. Your first bill starts when a tiffin is delivered.",
+    "browse": "See the menu",
+    "week": "{{from}} to {{to}}",
+    "number": "Bill {{number}}",
+    "status": {
+      "OPEN": "Running",
+      "FINALISED": "Final"
+    },
+    "settlement": {
+      "UNPAID": "Unpaid",
+      "PARTIALLY_PAID": "Partly paid",
+      "PAID": "Paid"
+    },
+    "toPay": "To pay {{amount}}",
+    "credit": "Credit {{amount}}",
+    "outstandingTitle": "Outstanding from last week",
+    "outstandingBody": "{{amount}} is still to pay on your finalised bills.",
+    "payNow": "See bill and pay",
+    "runningNote": "This bill grows as tiffins are delivered. We finalise it after Saturday.",
+    "orders": "Tiffins delivered",
+    "half": "Half × {{count}}",
+    "full": "Full × {{count}}",
+    "extras_one": "{{count}} extra",
+    "extras_other": "{{count}} extras",
+    "cancelled": "Cancelled",
+    "adjustments": "Credits and charges",
+    "adjustmentKind": {
+      "ORDER_CANCELLED": "Cancelled order",
+      "CARRIED_FORWARD": "Credit carried over",
+      "MANUAL": "Adjustment"
+    },
+    "payments": "Payments received",
+    "paymentLine": "{{method}} on {{date}}",
+    "ofPayment": "of {{amount}}",
+    "method": {
+      "CASH": "Cash",
+      "UPI": "UPI"
+    },
+    "ordersTotal": "Tiffins",
+    "adjustmentsTotal": "Credits and charges",
+    "total": "Bill total",
+    "paid": "Paid",
+    "balance": "Balance to pay",
+    "creditBalance": "Credit for your next bill",
+    "settled": "Fully paid",
+    "back": "All bills",
+    "pay": {
+      "title": "How to pay",
+      "steps": "Scan or save the QR, pay in your UPI app, then send the screenshot to us on WhatsApp. We record the payment after checking it.",
+      "download": "Download QR",
+      "upiId": "UPI ID: {{id}}",
+      "sendScreenshot": "Send screenshot on WhatsApp",
+      "whatsappText": "Hi, I paid {{amount}} for bill {{number}}. Screenshot attached.",
+      "unavailable": "Ask us on WhatsApp how to pay.",
+      "qrAlt": "UPI QR code for {{name}}"
+    }
+  }
 }

@@ -22,9 +22,12 @@ import {
   fetchConfirmAllPreview,
   type KitchenSummary,
   type OrderStatus,
+  useAdminCancelOrder,
   useAdminOrders,
   useConfirmAll,
   useConfirmOrder,
+  useDeliverMany,
+  useDeliverOrder,
   useRejectOrder,
 } from './api'
 import { OrderLines } from './OrderLines'
@@ -153,12 +156,71 @@ function RejectPanel({ order, onDone }: { order: AdminOrder; onDone: () => void 
   )
 }
 
+function CancelPanel({ order, onDone }: { order: AdminOrder; onDone: () => void }) {
+  const { t } = useTranslation()
+  const cancel = useAdminCancelOrder()
+  const [reason, setReason] = useState('')
+  const message = t('admin.orders.whatsappCancel', {
+    number: order.order.orderNumber,
+    date: formatDayLong(order.order.menuDate),
+    reason: reason.trim(),
+  })
+  return (
+    <div className="border-border space-y-3 rounded-xl border p-3">
+      {order.order.billId && <p className="text-sm">{t('admin.orders.cancelBilled')}</p>}
+      <label htmlFor={`cancel-${order.order.id}`} className="block font-medium">
+        {t('admin.orders.cancelReason')}
+      </label>
+      <textarea
+        id={`cancel-${order.order.id}`}
+        value={reason}
+        maxLength={500}
+        required
+        onChange={(e) => setReason(e.target.value)}
+        className="border-border bg-surface min-h-20 w-full rounded-xl border p-3"
+      />
+      {cancel.isError && (
+        <Alert tone="error">{apiErrorText(cancel.error) ?? t('genericError')}</Alert>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          variant="danger"
+          disabled={!reason.trim()}
+          busy={cancel.isPending}
+          onClick={() =>
+            cancel.mutate({ id: order.order.id, reason: reason.trim() }, { onSuccess: onDone })
+          }
+        >
+          {t('admin.orders.cancelDo')}
+        </Button>
+        <Button variant="secondary" onClick={onDone}>
+          {t('admin.orders.keep')}
+        </Button>
+        {reason.trim() && (
+          <a
+            href={whatsappLink(order.customer.mobile, message)}
+            target="_blank"
+            rel="noreferrer"
+            className="text-primary inline-flex min-h-11 items-center gap-1 font-medium"
+          >
+            <MessageCircle aria-hidden className="size-4" />
+            {t('admin.whatsapp')}
+          </a>
+        )}
+      </div>
+    </div>
+  )
+}
+
 function OrderCard({ order }: { order: AdminOrder }) {
   const { t } = useTranslation()
-  const [mode, setMode] = useState<'confirm' | 'reject' | null>(null)
+  const [mode, setMode] = useState<'confirm' | 'reject' | 'cancel' | null>(null)
+  const deliver = useDeliverOrder()
   const o = order.order
   const a = o.address
   const unconfirmed = o.status === 'PLACED' || o.status === 'LATE_PLACED'
+  const cancellable = unconfirmed || o.status === 'CONFIRMED' || o.status === 'DELIVERED'
+  const deliverable = o.status === 'CONFIRMED' && o.menuDate <= businessToday()
   return (
     <Card className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -206,16 +268,45 @@ function OrderCard({ order }: { order: AdminOrder }) {
           {t('nav.changeRequests')}
         </Link>
       )}
-      {unconfirmed && mode === null && (
+      {o.status === 'CANCELLED' && o.cancelReason && (
+        <p className="text-muted">{t('orders.reason', { reason: o.cancelReason })}</p>
+      )}
+      {o.billId && (
+        <Link
+          to={`/admin/billing/${o.billId}`}
+          className="text-primary inline-flex min-h-11 items-center font-medium underline"
+        >
+          {t('admin.orders.seeBill')}
+        </Link>
+      )}
+      {mode === null && (unconfirmed || cancellable) && (
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => setMode('confirm')}>{t('admin.orders.confirm')}</Button>
-          <Button variant="danger" onClick={() => setMode('reject')}>
-            {t('admin.orders.reject')}
-          </Button>
+          {unconfirmed && (
+            <>
+              <Button onClick={() => setMode('confirm')}>{t('admin.orders.confirm')}</Button>
+              <Button variant="danger" onClick={() => setMode('reject')}>
+                {t('admin.orders.reject')}
+              </Button>
+            </>
+          )}
+          {deliverable && (
+            <Button busy={deliver.isPending} onClick={() => deliver.mutate(o.id)}>
+              {t('admin.orders.markDelivered')}
+            </Button>
+          )}
+          {cancellable && (
+            <Button variant="secondary" onClick={() => setMode('cancel')}>
+              {t('admin.orders.cancelOrder')}
+            </Button>
+          )}
         </div>
+      )}
+      {deliver.isError && (
+        <Alert tone="error">{apiErrorText(deliver.error) ?? t('genericError')}</Alert>
       )}
       {mode === 'confirm' && <ConfirmPanel order={order} onDone={() => setMode(null)} />}
       {mode === 'reject' && <RejectPanel order={order} onDone={() => setMode(null)} />}
+      {mode === 'cancel' && <CancelPanel order={order} onDone={() => setMode(null)} />}
     </Card>
   )
 }
@@ -283,6 +374,62 @@ function ConfirmAll({ date }: { date: string }) {
         </Modal>
       )}
     </>
+  )
+}
+
+/** Marks the confirmed orders in view delivered: all of the day, or one pincode when filtered. */
+function DeliverShown({
+  date,
+  orders,
+  pincode,
+}: {
+  date: string
+  orders: AdminOrder[]
+  pincode: string
+}) {
+  const { t } = useTranslation()
+  const deliver = useDeliverMany(date)
+  const [open, setOpen] = useState(false)
+  const ids = orders.filter((o) => o.order.status === 'CONFIRMED').map((o) => o.order.id)
+  if (date > businessToday()) return <p className="text-muted mb-3">{t('admin.orders.notYet')}</p>
+  return (
+    <div className="mb-4 space-y-2">
+      {ids.length > 0 && (
+        <Button onClick={() => setOpen(true)}>
+          {t('admin.orders.deliverShown', { count: ids.length })}
+        </Button>
+      )}
+      {deliver.data && (
+        <Alert tone="success">
+          {t('admin.orders.deliveredCount', { count: deliver.data.delivered })}
+        </Alert>
+      )}
+      {deliver.isError && (
+        <Alert tone="error">{apiErrorText(deliver.error) ?? t('genericError')}</Alert>
+      )}
+      {open && (
+        <Modal
+          title={t('admin.orders.deliverTitle', { count: ids.length })}
+          onClose={() => setOpen(false)}
+          actions={
+            <>
+              <Button variant="secondary" onClick={() => setOpen(false)}>
+                {t('admin.orders.cancel')}
+              </Button>
+              <Button
+                busy={deliver.isPending}
+                onClick={() => deliver.mutate(ids, { onSettled: () => setOpen(false) })}
+              >
+                {t('admin.orders.deliverDo')}
+              </Button>
+            </>
+          }
+        >
+          <p>{t('admin.orders.deliverBody')}</p>
+          {pincode && <p className="mt-2">{t('admin.orders.deliverPincode', { pincode })}</p>}
+        </Modal>
+      )}
+    </div>
   )
 }
 
@@ -372,6 +519,9 @@ export function AdminOrdersPage() {
             ? t('admin.orders.empty')
             : t('admin.orders.count', { count: shown.length })}
         </p>
+      )}
+      {filter === 'CONFIRMED' && orders.data && (
+        <DeliverShown date={date} orders={shown} pincode={pincode} />
       )}
       <div className="space-y-3">
         {shown.map((order) => (

@@ -1,5 +1,7 @@
 package com.narushi.report;
 
+import com.narushi.billing.BillViews.BillingSnapshot;
+import com.narushi.billing.BillingService;
 import com.narushi.catalogue.CatalogueService;
 import com.narushi.catalogue.ItemKind;
 import com.narushi.common.BusinessClock;
@@ -10,6 +12,7 @@ import com.narushi.menu.MenuService;
 import com.narushi.menu.MenuService.MenuDay;
 import com.narushi.order.AdminOrderService;
 import com.narushi.order.AdminOrderService.OrdersToday;
+import com.narushi.order.AdminOrderService.UndeliveredDay;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -31,6 +34,7 @@ class AdminDashboardController {
     private final CatalogueService catalogue;
     private final DeliveryAreaService deliveryAreas;
     private final AdminOrderService orders;
+    private final BillingService billing;
     private final BusinessClock clock;
 
     AdminDashboardController(
@@ -39,12 +43,14 @@ class AdminDashboardController {
             CatalogueService catalogue,
             DeliveryAreaService deliveryAreas,
             AdminOrderService orders,
+            BillingService billing,
             BusinessClock clock) {
         this.customers = customers;
         this.menus = menus;
         this.catalogue = catalogue;
         this.deliveryAreas = deliveryAreas;
         this.orders = orders;
+        this.billing = billing;
         this.clock = clock;
     }
 
@@ -53,6 +59,8 @@ class AdminDashboardController {
     record Dashboard(
             LocalDate today,
             OrdersToday orders,
+            List<UndeliveredDay> undelivered,
+            BillingSnapshot billing,
             CustomerCounts customers,
             List<MenuDay> menuDays,
             CatalogueCounts catalogue,
@@ -64,6 +72,8 @@ class AdminDashboardController {
         return new Dashboard(
                 clock.today(),
                 orders.today(),
+                orders.undeliveredDays(),
+                billing.snapshot(),
                 customers.counts(),
                 menus.serviceDays(SERVICE_DAYS),
                 new CatalogueCounts(

@@ -143,6 +143,19 @@ The confirm-all popup shows the same counts for the orders about to be confirmed
 - Admin uploads the original business UPI QR image and configures display name/UPI ID. Customers can view and download the original image from the bill screen. Never reconstruct or redraw the QR.
 - Customers pay in their own UPI app and send the screenshot on WhatsApp. No in-app screenshot upload, payment gateway, UPI deep-link initiation or automated verification in MVP.
 
+Decisions taken while building (Milestone 4):
+- An order can be marked delivered from its menu date onwards, never before. Marking delivered or cancelling closes any pending change request on that order (it lapses).
+- The admin can cancel `PLACED`, `LATE_PLACED`, `CONFIRMED` and `DELIVERED` orders; a reason is always required and is shown to the customer in the order and the notification.
+- Cancelling a delivered order on an **open** bill takes it off the bill; a bill left with no orders is deleted. On a **finalised** bill the order stays listed as cancelled and an automatic credit for its total is added.
+- A bill can be finalised only after its week's Saturday and only when no order of that customer's week is still waiting (`CONFIRMED`, or unconfirmed with a menu date not yet past). "Finalise ready bills" finalises every bill that qualifies and lists the others with the reason.
+- An order delivered into a week whose bill is already finalised is refused (`BILL_FINALISED`); the admin corrects it with a manual charge instead.
+- Manual credits and charges can be added to open and finalised bills.
+- "Owed" is the net of all the customer's bill balances, so an unused credit lowers what they owe; "overdue" is what is left on finalised bills. The payment amount defaults to what is owed and cannot be more.
+- Payments cannot be edited or deleted in the MVP; a mistake is corrected with a bill adjustment.
+- Payment dates cannot be in the future.
+- Payments and bill changes for one customer are serialised with a per-customer database lock, so two admins recording at once cannot overpay.
+- The UPI QR is stored in the database (original bytes, PNG/JPEG/WebP up to 2 MB) until object storage is chosen with the hosting ADR. The QR is shown to customers only when the admin turns it on, and turning it on needs an uploaded image.
+
 ## 12. Notifications and WhatsApp
 
 - **In-app notifications** (bell icon + list, seen next time the customer opens the app) for: order confirmed (with final price), order rejected, order cancelled by admin, change request approved/rejected, weekly bill finalised.

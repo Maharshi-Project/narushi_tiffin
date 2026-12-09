@@ -37,7 +37,7 @@ Use PostgreSQL with Flyway-managed migrations. Spring Boot is the only applicati
 
 ### Orders
 
-**`orders`**: `id`, `order_number UNIQUE` (e.g. `091224-017`), `customer_id`, `menu_id`, `status` (`PLACED`, `LATE_PLACED`, `CONFIRMED`, `DELIVERED`, `REJECTED`, `CANCELLED`, `EXPIRED`), `address_id`, `address_snapshot JSONB`, `delivery_pincode`, `delivery_area_name`, `location_charge` (snapshot), `total_amount`, `customer_note`, `idempotency_key`, `version` (optimistic locking), `bill_id NULL` (FK `weekly_bills`, set when delivered), `placed_at`, `confirmed_at`, `confirmed_by`, `delivered_at`, `delivered_by`, `cancelled_at`, `cancelled_by`, `cancel_reason`, `rejected_at`, `rejected_by`, `rejection_reason`, timestamps. (`bill_id`, `delivered_at` and `delivered_by` arrive with Milestone 4.) Unique `(customer_id, idempotency_key)` where key is not null.
+**`orders`**: `id`, `order_number UNIQUE` (e.g. `091224-017`), `customer_id`, `menu_id`, `status` (`PLACED`, `LATE_PLACED`, `CONFIRMED`, `DELIVERED`, `REJECTED`, `CANCELLED`, `EXPIRED`), `address_id`, `address_snapshot JSONB`, `delivery_pincode`, `delivery_area_name`, `location_charge` (snapshot), `total_amount`, `customer_note`, `idempotency_key`, `version` (optimistic locking), `bill_id NULL` (FK `weekly_bills`, set when delivered), `placed_at`, `confirmed_at`, `confirmed_by`, `delivered_at`, `delivered_by`, `cancelled_at`, `cancelled_by`, `cancel_reason`, `rejected_at`, `rejected_by`, `rejection_reason`, timestamps. Unique `(customer_id, idempotency_key)` where key is not null.
 
 **`order_tiffins`**: `id`, `order_id`, `size` (`HALF`, `FULL`), `quantity CHECK (quantity > 0)`, `standard_price` (snapshot), `unit_price` (tiffin price charged: standard + location charge, or admin's price at confirmation), `price_note NULL` (admin's reason when changed), `line_total`, `sort_order`.
 
@@ -52,7 +52,7 @@ Use PostgreSQL with Flyway-managed migrations. Spring Boot is the only applicati
 ### Billing and payments
 
 **`weekly_bills`**: `id`, `bill_number UNIQUE` (e.g. `W50-2026-C0142`), `customer_id`, `week_start DATE` (a Monday; check `EXTRACT(ISODOW FROM week_start) = 1`), `status` (`OPEN`, `FINALISED`), `finalised_at`, `finalised_by`, timestamps. Unique `(customer_id, week_start)`. Totals are derived:
-- orders total = Σ `orders.total_amount` where `bill_id` = this bill and status `DELIVERED`;
+- orders total = Σ `orders.total_amount` where `bill_id` = this bill. Orders cancelled while the bill is open are detached (`bill_id` cleared); an order cancelled after finalising stays attached as `CANCELLED` and is offset by its `ORDER_CANCELLED` credit;
 - total = orders total + Σ adjustments;
 - paid = Σ allocations; balance = total − paid; settlement `UNPAID`/`PARTIALLY_PAID`/`PAID` derived from these.
 
@@ -70,7 +70,9 @@ Totals may be cached on finalise for reporting, but the derivation is the source
 
 **`app_settings`**: `key` (PK), `value` (text), `updated_by`, `updated_at`; parsed and validated as one typed record by the settings service. Business defaults: default deadline time (10:30), default closing time (12:00), standard Half price (60), standard Full price (80), "orders confirmed by" text (e.g. 11:00), WhatsApp contact number.
 
-**`business_payment_settings`**: `id`, `upi_id`, `display_name`, `qr_object_key`, `qr_original_filename`, `qr_content_type`, `is_enabled`, `updated_by`, timestamps. Store the object key, never an arbitrary URL; storage credentials stay out of the database and frontend.
+**`business_payment_settings`**: single row (`id = 1`), `upi_id`, `display_name`, `qr_object_key`, `qr_original_filename`, `qr_content_type`, `is_enabled`, `updated_by`, timestamps. Store the object key, never an arbitrary URL; storage credentials stay out of the database and frontend. Until object storage is chosen, the key has the form `db:<uuid>` and points at `stored_files`.
+
+**`stored_files`** (interim): `id`, `content_type`, `original_filename`, `size_bytes`, `sha256`, `content BYTEA`, `created_at`. Holds the original uploaded QR bytes, served unchanged. Replaced by object storage with the hosting ADR.
 
 `push_subscriptions` is post-MVP.
 

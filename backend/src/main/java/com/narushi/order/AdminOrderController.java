@@ -1,12 +1,15 @@
 package com.narushi.order;
 
+import com.narushi.order.OrderRequests.CancelInput;
 import com.narushi.order.OrderRequests.Confirm;
 import com.narushi.order.OrderRequests.ConfirmAll;
+import com.narushi.order.OrderRequests.DeliverMany;
 import com.narushi.order.OrderRequests.Reason;
 import com.narushi.order.OrderViews.AdminChangeRequestView;
 import com.narushi.order.OrderViews.AdminOrderView;
 import com.narushi.order.OrderViews.ConfirmAllPreview;
 import com.narushi.order.OrderViews.ConfirmAllResult;
+import com.narushi.order.OrderViews.DeliverResult;
 import com.narushi.order.OrderViews.KitchenSummary;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
@@ -61,6 +64,26 @@ class AdminOrderController {
             @PathVariable UUID orderId,
             @Valid @RequestBody(required = false) Reason body) {
         return service.reject(orderId, admin(jwt), body == null ? null : body.reason());
+    }
+
+    @PostMapping("/api/admin/orders/{orderId}/deliver")
+    AdminOrderView deliver(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID orderId) {
+        return service.deliver(orderId, admin(jwt));
+    }
+
+    @PostMapping("/api/admin/orders/{orderId}/cancel")
+    AdminOrderView cancel(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID orderId, @Valid @RequestBody CancelInput body) {
+        return service.cancel(orderId, admin(jwt), body.reason());
+    }
+
+    /** Marks the listed confirmed orders of this menu delivered (one pincode, or all). */
+    @PostMapping("/api/admin/menus/{date}/deliver")
+    DeliverResult deliverMany(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @Valid @RequestBody DeliverMany body) {
+        return new DeliverResult(service.deliverMany(date, admin(jwt), body.orderIds()));
     }
 
     @GetMapping("/api/admin/menus/{date}/confirm-all")

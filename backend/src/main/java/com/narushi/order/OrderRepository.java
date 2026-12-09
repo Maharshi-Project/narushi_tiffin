@@ -69,4 +69,44 @@ interface OrderRepository extends JpaRepository<CustomerOrder, UUID> {
             select due.id, due.status, 'EXPIRED', 'Not confirmed by the end of the menu day' from due
             """, nativeQuery = true)
     int expireUnconfirmedBefore(LocalDate today);
+
+    // --- Delivery and billing (BUSINESS_RULES §7, §10) ---------------------------------------------------------------
+
+    /** Confirmed orders of days before {@code today} that nobody marked delivered. */
+    @Query(value = """
+            select count(*) from orders o join menus m on m.id = o.menu_id
+            where o.status = 'CONFIRMED' and m.menu_date < :today
+            """, nativeQuery = true)
+    long countUndeliveredBefore(LocalDate today);
+
+    @Query(value = """
+            select m.menu_date, count(*) from orders o join menus m on m.id = o.menu_id
+            where o.status = 'CONFIRMED' and m.menu_date < :today group by m.menu_date order by m.menu_date
+            """, nativeQuery = true)
+    List<Object[]> undeliveredDaysBefore(LocalDate today);
+
+    @Query(value = """
+            select o.bill_id, sum(o.total_amount) from orders o where o.bill_id in (:billIds) group by o.bill_id
+            """, nativeQuery = true)
+    List<Object[]> totalsByBill(Collection<UUID> billIds);
+
+    @Query(value = """
+            select o.id, o.order_number, m.menu_date, o.status, o.total_amount,
+              coalesce((select sum(t.quantity) from order_tiffins t where t.order_id = o.id and t.size = 'HALF'), 0),
+              coalesce((select sum(t.quantity) from order_tiffins t where t.order_id = o.id and t.size = 'FULL'), 0),
+              coalesce((select sum(e.quantity) from order_extras e where e.order_id = o.id), 0)
+            from orders o join menus m on m.id = o.menu_id where o.bill_id = :billId
+            order by m.menu_date, o.order_number
+            """, nativeQuery = true)
+    List<Object[]> linesOnBill(UUID billId);
+
+    long countByBillId(UUID billId);
+
+    @Query(value = """
+            select o.customer_id, count(*) from orders o join menus m on m.id = o.menu_id
+            where o.customer_id in (:customerIds) and m.menu_date between :from and :to
+              and (o.status = 'CONFIRMED' or (o.status in ('PLACED', 'LATE_PLACED') and m.menu_date >= :today))
+            group by o.customer_id
+            """, nativeQuery = true)
+    List<Object[]> waitingByCustomer(Collection<UUID> customerIds, LocalDate from, LocalDate to, LocalDate today);
 }

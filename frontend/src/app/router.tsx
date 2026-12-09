@@ -1,6 +1,8 @@
 import { createBrowserRouter } from 'react-router'
 import { AccountPage } from '@/features/account/AccountPage'
 import { AdminLayout } from '@/features/admin/AdminLayout'
+import { BillPage } from '@/features/billing/BillPage'
+import { MyBillsPage } from '@/features/billing/MyBillsPage'
 import { ChangePasswordPage } from '@/features/auth/ChangePasswordPage'
 import { RequireAuth } from '@/features/auth/guards'
 import { LoginPage } from '@/features/auth/LoginPage'
@@ -61,6 +63,22 @@ export const router = createBrowserRouter([
         element: (
           <RequireAuth role="CUSTOMER">
             <OrderEditPage mode="change" />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: 'my-bills',
+        element: (
+          <RequireAuth role="CUSTOMER">
+            <MyBillsPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: 'my-bills/:id',
+        element: (
+          <RequireAuth role="CUSTOMER">
+            <BillPage />
           </RequireAuth>
         ),
       },
@@ -128,6 +146,27 @@ export const router = createBrowserRouter([
         lazy: () =>
           import('@/features/orders/AdminChangeRequestsPage').then((m) => ({
             Component: m.AdminChangeRequestsPage,
+          })),
+      },
+      {
+        path: 'billing',
+        lazy: () =>
+          import('@/features/billing/AdminBillingPage').then((m) => ({
+            Component: m.AdminBillingPage,
+          })),
+      },
+      {
+        path: 'billing/:id',
+        lazy: () =>
+          import('@/features/billing/AdminBillPage').then((m) => ({
+            Component: m.AdminBillPage,
+          })),
+      },
+      {
+        path: 'payments',
+        lazy: () =>
+          import('@/features/billing/AdminPaymentsPage').then((m) => ({
+            Component: m.AdminPaymentsPage,
           })),
       },
       {

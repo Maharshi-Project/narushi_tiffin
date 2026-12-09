@@ -4,6 +4,7 @@ import { buttonVariants } from '@/components/ui/button-variants'
 import { Card } from '@/components/ui/Card'
 import { ApprovalStatusCard } from '@/features/account/ApprovalStatusCard'
 import { useMe } from '@/features/auth/api'
+import { OutstandingBanner } from '@/features/billing/OutstandingBanner'
 import { useUpcomingMenus } from '@/features/menu/api'
 import { CartBar } from '@/features/menu/CartBar'
 import { MenuView } from '@/features/menu/MenuView'
@@ -25,6 +26,7 @@ export function HomePage() {
       {me?.customer && me.customer.approvalStatus !== 'APPROVED' && (
         <ApprovalStatusCard customer={me.customer} />
       )}
+      {me?.role === 'CUSTOMER' && <OutstandingBanner />}
       {featured ? (
         <MenuView date={featured.date} days={days} />
       ) : (

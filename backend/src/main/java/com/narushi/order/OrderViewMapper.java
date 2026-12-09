@@ -63,6 +63,8 @@ class OrderViewMapper {
                 o.getStatus(),
                 o.getPlacedAt(),
                 o.getConfirmedAt(),
+                o.getDeliveredAt(),
+                o.getBillId(),
                 menu.deadlineAt(),
                 menu.closingAt(),
                 o.getAddressId(),

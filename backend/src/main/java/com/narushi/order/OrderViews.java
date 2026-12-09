@@ -54,6 +54,8 @@ final class OrderViews {
             OrderStatus status,
             Instant placedAt,
             Instant confirmedAt,
+            Instant deliveredAt,
+            UUID billId,
             Instant deadlineAt,
             Instant closingAt,
             UUID addressId,
@@ -99,4 +101,6 @@ final class OrderViews {
     record ConfirmAllPreview(List<UUID> orderIds, KitchenSummary summary) {}
 
     record ConfirmAllResult(int confirmed) {}
+
+    record DeliverResult(int delivered) {}
 }

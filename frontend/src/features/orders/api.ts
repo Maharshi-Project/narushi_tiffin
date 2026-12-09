@@ -65,6 +65,8 @@ export type Order = {
   status: OrderStatus
   placedAt: string
   confirmedAt: string | null
+  deliveredAt: string | null
+  billId: string | null
   deadlineAt: string
   closingAt: string
   addressId: string
@@ -166,6 +168,8 @@ function invalidateAdmin(queryClient: ReturnType<typeof useQueryClient>) {
   void queryClient.invalidateQueries({ queryKey: ['admin', 'change-requests'] })
   void queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard'] })
   void queryClient.invalidateQueries({ queryKey: ['admin', 'menus'] })
+  void queryClient.invalidateQueries({ queryKey: ['admin', 'bills'] })
+  void queryClient.invalidateQueries({ queryKey: ['admin', 'debtors'] })
 }
 
 export function useAdminOrders(filters: {
@@ -249,6 +253,37 @@ export function useDecideChange() {
         method: 'POST',
         body: { reason: reason || null },
       }),
+    onSuccess: () => invalidateAdmin(queryClient),
+  })
+}
+
+export function useDeliverOrder() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) =>
+      apiFetch<AdminOrder>(`/api/admin/orders/${id}/deliver`, { method: 'POST' }),
+    onSuccess: () => invalidateAdmin(queryClient),
+  })
+}
+
+/** Marks the listed confirmed orders of one day delivered (the admin's current view, perhaps one pincode). */
+export function useDeliverMany(date: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (orderIds: string[]) =>
+      apiFetch<{ delivered: number }>(`/api/admin/menus/${date}/deliver`, {
+        method: 'POST',
+        body: { orderIds },
+      }),
+    onSuccess: () => invalidateAdmin(queryClient),
+  })
+}
+
+export function useAdminCancelOrder() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
+      apiFetch<AdminOrder>(`/api/admin/orders/${id}/cancel`, { method: 'POST', body: { reason } }),
     onSuccess: () => invalidateAdmin(queryClient),
   })
 }

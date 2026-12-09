@@ -74,6 +74,9 @@ public class CustomerOrder {
 
     private Instant confirmedAt;
     private UUID confirmedBy;
+    private Instant deliveredAt;
+    private UUID deliveredBy;
+    private UUID billId;
     private Instant cancelledAt;
     private UUID cancelledBy;
     private String cancelReason;
@@ -149,6 +152,19 @@ public class CustomerOrder {
         this.confirmedBy = adminId;
     }
 
+    /** Handed over; joins the customer's open bill for the week (BUSINESS_RULES §7, §10). */
+    void deliver(UUID adminId, UUID billId, Instant now) {
+        this.status = OrderStatus.DELIVERED;
+        this.deliveredAt = now;
+        this.deliveredBy = adminId;
+        this.billId = billId;
+    }
+
+    /** Leaves an open bill after being cancelled. */
+    void detachFromBill() {
+        this.billId = null;
+    }
+
     void reject(UUID adminId, String reason, Instant now) {
         this.status = OrderStatus.REJECTED;
         this.rejectedAt = now;
@@ -221,6 +237,14 @@ public class CustomerOrder {
 
     public Instant getConfirmedAt() {
         return confirmedAt;
+    }
+
+    public Instant getDeliveredAt() {
+        return deliveredAt;
+    }
+
+    public UUID getBillId() {
+        return billId;
     }
 
     public Instant getCancelledAt() {

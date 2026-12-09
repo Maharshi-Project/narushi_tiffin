@@ -84,4 +84,48 @@ describe('AdminOrdersPage', () => {
     )
     expect(JSON.parse(String(post?.[1]?.body))).toEqual({ orderIds: ['o1'] })
   })
+
+  it('cancels a confirmed order only with a reason', async () => {
+    const confirmed = { ...adminOrder, order: { ...order, status: 'CONFIRMED' } }
+    const fetchMock = mockApi({
+      'GET /api/admin/orders?date=2026-12-10&status=CONFIRMED': () => json([confirmed]),
+      'POST /api/admin/orders/o1/cancel': () =>
+        json({ ...adminOrder, order: { ...order, status: 'CANCELLED' } }),
+    })
+    renderRoutes(
+      [{ path: '/admin/orders', element: <AdminOrdersPage /> }],
+      '/admin/orders?date=2026-12-10&show=CONFIRMED',
+    )
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel order' }))
+    const cancel = screen.getByRole('button', { name: 'Cancel this order' })
+    expect(cancel).toBeDisabled()
+    await userEvent.type(screen.getByLabelText('Reason (shown to the customer)'), 'Kitchen closed')
+    await userEvent.click(cancel)
+
+    await vi.waitFor(() => {
+      const call = fetchMock.mock.calls.find(([url]) => url === '/api/admin/orders/o1/cancel')
+      expect(JSON.parse(String(call?.[1]?.body))).toEqual({ reason: 'Kitchen closed' })
+    })
+  })
+
+  it('marks the confirmed orders in view delivered after a check', async () => {
+    const confirmed = { ...adminOrder, order: { ...order, status: 'CONFIRMED' } }
+    const fetchMock = mockApi({
+      'GET /api/admin/orders?date=2026-12-10&status=CONFIRMED': () => json([confirmed]),
+      'POST /api/admin/menus/2026-12-10/deliver': () => json({ delivered: 1 }),
+    })
+    renderRoutes(
+      [{ path: '/admin/orders', element: <AdminOrdersPage /> }],
+      '/admin/orders?date=2026-12-10&show=CONFIRMED',
+    )
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Mark 1 delivered' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Mark 1 order delivered?' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Mark delivered' }))
+
+    expect(await screen.findByText('1 order marked delivered.')).toBeVisible()
+    const call = fetchMock.mock.calls.find(([url]) => url === '/api/admin/menus/2026-12-10/deliver')
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({ orderIds: ['o1'] })
+  })
 })

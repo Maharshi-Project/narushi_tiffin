@@ -1,4 +1,11 @@
-import { Bell, LayoutDashboard, ReceiptText, ShoppingBag, UtensilsCrossed } from 'lucide-react'
+import {
+  Bell,
+  IndianRupee,
+  LayoutDashboard,
+  ReceiptText,
+  ShoppingBag,
+  UtensilsCrossed,
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { buttonVariants } from '@/components/ui/button-variants'
@@ -63,6 +70,7 @@ export function AppLayout() {
   if (isCustomer) {
     links.push(
       { to: '/orders', label: t('nav.orders'), icon: <ReceiptText /> },
+      { to: '/my-bills', label: t('nav.myBills'), icon: <IndianRupee /> },
       {
         to: '/notifications',
         label: t('nav.notifications'),

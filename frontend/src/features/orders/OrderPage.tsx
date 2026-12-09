@@ -20,7 +20,8 @@ function ChangeRequestNotice({ order }: { order: Order }) {
     case 'PENDING':
       return <Alert>{t('orders.changePending', { what })}</Alert>
     case 'LAPSED':
-      return <Alert>{t('orders.changeLapsed')}</Alert>
+      // Also closed when the order is delivered or cancelled; the status already says so then.
+      return order.status === 'CONFIRMED' ? <Alert>{t('orders.changeLapsed')}</Alert> : null
     case 'APPROVED':
       return <Alert tone="success">{t('orders.changeApproved')}</Alert>
     case 'REJECTED':
@@ -71,6 +72,17 @@ export function OrderPage() {
         <StatusBadge status={order.status} />
         <p>{t(`orders.statusHelp.${order.status}`, { time: formatTime(order.deadlineAt) })}</p>
         {order.rejectionReason && <p>{t('orders.reason', { reason: order.rejectionReason })}</p>}
+        {order.status === 'CANCELLED' && order.cancelReason && (
+          <p>{t('orders.reason', { reason: order.cancelReason })}</p>
+        )}
+        {order.billId && (
+          <Link
+            to={`/my-bills/${order.billId}`}
+            className="text-primary inline-flex min-h-11 items-center font-medium underline"
+          >
+            {t('orders.seeBill')}
+          </Link>
+        )}
       </header>
 
       <ChangeRequestNotice order={order} />

@@ -44,6 +44,13 @@ class ApiExceptionHandler {
                         HttpStatus.CONFLICT, "CONCURRENT_CHANGE", "This was just changed. Refresh and try again."));
     }
 
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    ResponseEntity<ProblemDetail> handleTooLarge(RuntimeException e) {
+        ProblemDetail problem = problem(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Some fields are invalid");
+        problem.setProperty("fields", Map.of("file", "Use an image up to 2 MB"));
+        return ResponseEntity.badRequest().body(problem);
+    }
+
     static ProblemDetail problem(HttpStatus status, String code, String message) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, message);
         problem.setProperty("code", code);
