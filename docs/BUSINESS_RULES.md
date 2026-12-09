@@ -1,0 +1,150 @@
+# Business Rules and Workflows
+
+This document is authoritative for business behaviour. Backend services must enforce these rules; frontend checks are advisory only. Terms are used exactly as defined in [`GLOSSARY.md`](../GLOSSARY.md).
+
+## 1. Timezone, deadline and closing time
+
+- Business timezone: `Asia/Kolkata`. Backend/database clock is authoritative.
+- Each menu has two moments, stored as `TIMESTAMPTZ`:
+  - **Deadline** (default 10:30 AM on the menu date): orders submitted before it are **Placed**; from it onwards they are **Late placed**.
+  - **Closing time** (default 12:00 PM on the menu date): from it onwards no order of any kind can be submitted. The menu stays visible.
+- Admin can change both defaults (for future menus) and override either for a single menu. Deadline must not be after closing time.
+- **Close ordering** moves a menu's closing time to now.
+- Admin can disable late orders for a menu; then submissions between deadline and closing time are refused with a clear message.
+
+## 2. Public menu and authentication
+
+- Published menu links are public; guests see dishes, bases, extras, standard prices ("From ₹60 / ₹80") and sold-out state without signing in.
+- Guests may build a local cart; menu date and cart are preserved through signup/login.
+- Signup collects full name, mobile number, password and a first address (house/building number, society/company name, locality, city area, pincode).
+- Login is mobile number + password (ADR 0006). Forgotten passwords are reset by an admin issuing a temporary password, which the customer must change at next login. Nobody can read a password.
+- New accounts are `PENDING`; only `APPROVED` customers may order. `REJECTED` and `BLOCKED` customers cannot order. Blocking keeps existing orders and bills.
+- Public menu endpoints must never expose customer, order, billing, admin or internal settings data.
+
+## 3. Catalogue and menus
+
+- The **catalogue** holds every dish (kind `SABJI` or `DAL`), base (kind `BASE`, e.g. Roti, Rice, Puri) and extra (kind `EXTRA`).
+  - Bases have a **set** size (pieces per pair, e.g. Roti 4, Puri 5); uncountable bases such as rice have none.
+  - Extras have a single price, the same in every delivery area.
+- Catalogue items are created and edited only in the Catalogue section. They are never deleted, only switched off. Edits affect future menus only; orders keep their own copies.
+- One **menu** per date (lunch only). Lifecycle: `DRAFT` → `PUBLISHED`. Draft menus are admin-only; published menus are public. Menus may be published days ahead (e.g. a whole week).
+- The admin builds a menu by selecting catalogue items. Per menu, each selected item has an on/off switch and an optional limit (pairs for dishes, quantity for extras). The menu builder cannot edit catalogue items.
+- Once a menu has orders, a selected item can only be switched unavailable, never removed. Existing orders stand; the app lists the affected customers so the admin can contact them. New orders cannot pick that item.
+
+## 4. Tiffins and orders
+
+- A **pair** is exactly one dish + one base. Two bases (roti + rice) or two dishes (sabji + dal) are not a pair.
+- A **Half** tiffin is one pair; a **Full** tiffin is two pairs. Any pairs are allowed, including the same pair twice. The default Full is sabji-roti + dal-rice.
+- Customers build a tiffin one pair at a time; a tiffin can never have three items or more than two pairs.
+- An **order** belongs to one menu and one address and holds one or more tiffin lines (identical tiffins grouped with a quantity) plus optional extras. A customer may have several orders for the same menu.
+- Orders carry no payment method; every order is settled through the weekly bill (ADR 0005).
+
+## 5. Pricing
+
+- **Standard price** per tiffin size, set in settings (default Half ₹60, Full ₹80).
+- **Location charge** per delivery area (pincode), default ₹0, added to every tiffin (Half and Full alike), never to extras. It is built into the tiffin price, not shown as a separate fee. There is no delivery fee.
+- **Tiffin price** = standard price + location charge, unless the admin changes it while confirming (§7).
+- Order total = Σ (tiffin price × quantity) + Σ (extra price × quantity).
+- Backend calculates all amounts with decimal arithmetic (`BigDecimal` / `NUMERIC`). Orders store item names, set sizes, prices, address and location charge as snapshots; later edits never change existing orders or bills.
+
+## 6. Delivery areas
+
+- A **delivery area** is one pincode, named by the admin (e.g. "380015 · Satellite"), with an optional location charge, and can be switched off.
+- Locality and city area are address text for the delivery person only.
+- A customer may sign up with a pincode the business does not serve yet; the approval card flags "New pincode". The admin adds the pincode before approving.
+- Checkout is refused for an address whose pincode is not an active delivery area.
+- Admin filters orders and marks deliveries by pincode. No route optimisation or ETA in MVP.
+
+## 7. Order lifecycle (ADR 0007)
+
+```
+PLACED ──────┐
+             ├──► CONFIRMED ──► DELIVERED
+LATE_PLACED ─┘
+Final states: REJECTED, CANCELLED, EXPIRED
+```
+
+- `PLACED`: submitted before the deadline, waiting for admin confirmation.
+- `LATE_PLACED`: submitted between deadline and closing time (if late orders are enabled), waiting for admin confirmation.
+- `CONFIRMED`: approved by the admin; goes into the kitchen summary.
+- `DELIVERED`: marked handed over by the admin; only delivered orders are billed.
+- `REJECTED`: admin declined to confirm (reason optional, shown to customer).
+- `CANCELLED`: withdrawn by the customer (unconfirmed order, or approved cancel request) or by the admin at any time.
+- `EXPIRED`: still `PLACED` or `LATE_PLACED` when its menu date ends. Never billed.
+
+Confirmation:
+- **Every order needs admin confirmation**, including those placed before the deadline.
+- Admin confirms or rejects single orders. On the single-order confirm screen the admin may change the price of each tiffin line (optional reason). Extras stay at catalogue price. After confirmation the price is fixed, apart from bill adjustments.
+- **Confirm all** confirms every `PLACED` order of a menu at their current prices, after a popup showing the total tiffin count and the count of each dish and base. `LATE_PLACED` orders are confirmed individually because each needs a capacity check.
+- The admin dashboard warns "N unconfirmed orders" from the deadline onwards, and "N confirmed orders not marked delivered" from the following day.
+
+Delivery:
+- Admin marks orders delivered one at a time, for one pincode, or for everything confirmed on a menu.
+- A confirmed order nobody marks delivered stays `CONFIRMED` and unbilled; it never changes on its own.
+
+Customer edits and cancellations:
+- A customer may **cancel** an unconfirmed order (`PLACED` or `LATE_PLACED`) at any time before it is confirmed. A `PLACED` order may be **edited** before the deadline and stays `PLACED`. A `LATE_PLACED` order can be cancelled but not edited.
+- An edit or cancellation of a `CONFIRMED` order becomes a **change request**, which customers can send only before the deadline. The confirmed order stands unchanged until the admin approves; rejecting leaves it unchanged. A request still pending at closing time **lapses**. At most one pending change request per order.
+- After the deadline, only the admin can cancel a confirmed or delivered order (reason required).
+
+Every status transition must be authorised and atomic, update `updated_at`, and append status history. Orders are never deleted.
+
+## 8. Capacity and sold-out
+
+- **Tiffin limit** (optional, per menu): maximum number of tiffins, Half and Full each counting one; extras never count.
+- **Dish limit** (optional, per menu item): maximum pairs using that dish. **Extra limit** (optional): maximum quantity of that extra.
+- Orders in `PLACED`, `CONFIRMED` and `DELIVERED` hold their share of every limit from the moment they are submitted. `LATE_PLACED` orders hold nothing; they are checked against current limits, in a transaction, when the admin confirms them.
+- A pending change request does not release the original order's share. An edit that adds tiffins, pairs or extras is checked against the limits when approved.
+- Rejected, cancelled and expired orders release their share.
+- Concurrent submissions and confirmations must never oversell: lock the menu row (`SELECT … FOR UPDATE`) and sum committed quantities in the same transaction.
+- Admin may change limits at any time. Lowering a limit below what is already held keeps existing orders valid and blocks further quantity.
+- When a limit is reached, customers see a sold-out message, e.g. "Sorry! Today's tiffins are sold out. Thank you for your support!", or a per-dish "Sold out" label.
+
+## 9. Kitchen summary
+
+For a menu, from `CONFIRMED` and `DELIVERED` orders:
+- Tiffin count (total, Half, Full).
+- Pairs per dish (e.g. Sev Tomato 34, Pata Gobi 12, Mug Dal 41).
+- Pairs per base, and pieces for countable bases (pairs × set size, e.g. Roti 58 pairs = 232 rotis).
+- Extras by quantity.
+
+The confirm-all popup shows the same counts for the orders about to be confirmed.
+
+## 10. Weekly billing (ADR 0004, ADR 0005)
+
+- **Billing week**: Monday to Saturday by menu date, `Asia/Kolkata`. No Sunday service.
+- A customer's weekly bill exists automatically once they have a delivered order in that week. An order joins the bill when marked delivered and leaves it if cancelled while the bill is still open.
+- The bill is **open** (running live and visible to the customer) during the week. The admin **finalises** it, typically on Sunday, which freezes it, then shares it on WhatsApp.
+- After finalising, only **bill adjustments** change the total:
+  - Cancelling an order on a finalised bill automatically adds a credit adjustment for that order's amount.
+  - The admin may add a manual credit or charge with a reason.
+- A finalised bill's balance below zero (only a credit can cause it) is shown to the customer as negative. When the customer's next bill is finalised, the negative balance is carried into it automatically: a matching pair of adjustments zeroes the old bill and deducts the amount from the new one.
+- A bill is `UNPAID`, `PARTIALLY_PAID` or `PAID` based on payments applied; never marked paid only because the customer says so.
+- Nothing happens automatically when a bill stays unpaid. The customer sees an "Outstanding from last week" banner; the admin sees a list of customers with unpaid bills and may block anyone by hand.
+
+## 11. Payments and UPI QR
+
+- The admin records a **payment** against the customer after checking proof: amount, date, method (`CASH`/`UPI`), optional reference and notes.
+- A payment is applied to the customer's oldest unpaid bills first (open bills included, so customers can pay before finalising).
+- **A payment can never exceed what the customer owes.** Overpayments are refused; the customer settles them with the admin by phone.
+- Admin uploads the original business UPI QR image and configures display name/UPI ID. Customers can view and download the original image from the bill screen. Never reconstruct or redraw the QR.
+- Customers pay in their own UPI app and send the screenshot on WhatsApp. No in-app screenshot upload, payment gateway, UPI deep-link initiation or automated verification in MVP.
+
+## 12. Notifications and WhatsApp
+
+- **In-app notifications** (bell icon + list, seen next time the customer opens the app) for: order confirmed (with final price), order rejected, order cancelled by admin, change request approved/rejected, weekly bill finalised.
+- The checkout success screen tells the customer when orders are usually confirmed (configurable, e.g. "by 11:00").
+- The admin order list shows customer name and phone with a WhatsApp button and prefilled text for rejections and cancellations.
+- Push notifications and automated WhatsApp Business API are post-MVP.
+- Notification failure must not undo a committed order, confirmation, bill or payment.
+
+## 13. Numbering
+
+- Order number: menu date + running number for that date, e.g. `091224-017`.
+- Bill number: ISO week + year + customer code, e.g. `W50-2026-C0142`.
+
+## 14. Duplicate submissions and failures
+
+- Checkout includes an idempotency key; a repeated request with the same customer/key must not create a duplicate order.
+- If the client times out, query order state before asking the customer to resubmit.
+- Show success only after the backend confirms the committed transaction.
