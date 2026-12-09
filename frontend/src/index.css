@@ -1,0 +1,73 @@
+@import 'tailwindcss';
+
+/*
+ * Provisional brand tokens (ADR 0003, UI_UX_AND_BRANDING §2). Not official brand values:
+ * change them here only, never hardcode colours in components.
+ */
+@theme {
+  --color-background: #f6e8cf;
+  --color-surface: #fff9ef;
+  --color-primary: #a71920;
+  --color-primary-hover: #86141a;
+  --color-accent: #e2c52d;
+  --color-accent-warm: #e88932;
+  --color-text: #392a24;
+  --color-muted: #806f62;
+  --color-border: #e6d5b9;
+  --color-success: #39734b;
+  --color-danger: #b3261e;
+
+  /* System fonts: San Francisco on iOS, Roboto on Android — no font download on mobile data. */
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+/* Mobile platform rules: UI_UX_AND_BRANDING §9. */
+@layer base {
+  html {
+    background-color: var(--color-background);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    /* Stop iOS/Android inflating text in landscape. */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    /* Remove the grey tap flash; focus-visible styles below keep focus obvious. */
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    /* Keep content clear of the notch, rounded corners and home indicator. */
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+      env(safe-area-inset-left);
+    overflow-wrap: anywhere;
+  }
+
+  /* iOS Safari zooms the page when a focused field's text is under 16px. */
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1rem);
+  }
+
+  /* Minimum touch target: 44pt (Apple HIG); 48dp recommended on Android. */
+  button,
+  [role='button'],
+  a.touch-target,
+  input[type='checkbox'],
+  input[type='radio'] {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  img,
+  svg,
+  video {
+    max-width: 100%;
+  }
+}

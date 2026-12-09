@@ -54,3 +54,29 @@ A mobile-first PWA for a lunch tiffin service currently managed through WhatsApp
 6. A notification or WhatsApp handoff failure must not undo a committed order, confirmation, bill or payment.
 7. Keep the first release small; no payment gateway, automated WhatsApp API, microservices, or route optimization in MVP.
 8. Keep the app usable on low-cost Android devices and modest mobile connections.
+
+## Local development
+
+Prerequisites: Java 21, Node (version in `frontend/.nvmrc`), Docker.
+
+```sh
+# 1. Database (PostgreSQL 17 on localhost:5432)
+docker compose up -d
+
+# 2. Backend API on http://localhost:8080 (Flyway migrates on startup)
+cd backend && ./mvnw spring-boot:run
+
+# 3. Frontend on http://localhost:5173
+cd frontend && cp .env.example .env && npm install && npm run dev
+```
+
+The home page shows "Connected to server" when the frontend reaches the API and the API reaches the database. API docs: http://localhost:8080/swagger-ui.html.
+
+Checks (also run in CI):
+
+```sh
+cd backend && ./mvnw verify          # tests (Testcontainers needs Docker) + format check; ./mvnw spotless:apply to format
+cd frontend && npm run lint && npm run format:check && npm run typecheck && npm test && npm run build
+```
+
+Defaults match `docker-compose.yml`; override with environment variables listed in `.env.example`.

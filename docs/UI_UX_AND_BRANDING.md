@@ -145,3 +145,17 @@ When the final logo is approved:
 - Explain that payment happens in the customer's UPI app and the screenshot must be sent through WhatsApp.
 - Do not include an in-app screenshot upload control in the MVP.
 - Admin payment settings must support uploading/replacing and previewing the QR image.
+
+## 9. Mobile platform rules (iOS and Android)
+
+Every screen must work in Safari on iPhone and Chrome on Android, in the browser and as an installed PWA. `frontend/e2e/mobile.spec.ts` checks these on iPhone SE (320px), iPhone 15 (portrait and landscape), Galaxy S9+ (320px) and Pixel 7 in WebKit and Chromium; extend it when adding screens.
+
+- **No sideways scrolling** at 320px wide. Use `max-w-*` containers and `overflow-wrap`; tables become cards on mobile.
+- **Tap targets at least 44px** high/wide (Apple 44pt; Android recommends 48dp). Use `min-h-11` on links and buttons.
+- **Form fields at least 16px** text, or iOS zooms the page on focus (enforced globally in `index.css`).
+- **Never disable zoom** (`user-scalable=no`, `maximum-scale`).
+- **Safe areas:** the viewport uses `viewport-fit=cover` and `body` pads by `env(safe-area-inset-*)`. Fixed or sticky bars (e.g. a bottom cart bar) must add the bottom inset themselves.
+- **Full-height layouts use `dvh`**, not `vh`, so the mobile address bar does not cut content off.
+- **System fonts** (San Francisco on iOS, Roboto on Android): no font download on mobile data.
+- **Install icons** are generated at build time from `frontend/public/logo.svg` (Android 192/512 + maskable, iOS 180 apple-touch-icon, favicon). Replace that one file when the final logo is approved.
+- **Test on real devices before launch:** add to home screen on an iPhone and an Android phone and check the standalone window, status bar and keyboard behaviour.
