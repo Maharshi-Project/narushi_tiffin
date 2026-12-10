@@ -64,7 +64,13 @@ const amountText = z
   .trim()
   .refine((v) => /^\d{1,7}(\.\d{1,2})?$/.test(v) && Number(v) > 0, 'validation.price')
 
-function RecordPaymentForm({ account }: { account: CustomerAccount }) {
+function RecordPaymentForm({
+  account,
+  onSaved,
+}: {
+  account: CustomerAccount
+  onSaved: (payment: Payment) => void
+}) {
   const { t } = useTranslation()
   const errorText = useErrorText()
   const record = useRecordPayment()
@@ -92,7 +98,10 @@ function RecordPaymentForm({ account }: { account: CustomerAccount }) {
         notes: v.notes || null,
       },
       {
-        onSuccess: () => reset({ amount: '', paidOn: today, reference: '', notes: '' }),
+        onSuccess: (payment) => {
+          reset({ amount: '', paidOn: today, reference: '', notes: '' })
+          onSaved(payment)
+        },
         onError: (e) => applyServerFieldErrors(e, setError),
       },
     ),
@@ -140,14 +149,6 @@ function RecordPaymentForm({ account }: { account: CustomerAccount }) {
         error={errorText(formState.errors.notes)}
         {...register('notes')}
       />
-      {record.data && !formState.isDirty && (
-        <Alert tone="success">
-          {t('admin.payments.saved', { amount: formatMoney(record.data.amount) })}{' '}
-          {t('admin.payments.appliedTo', {
-            bills: record.data.allocations.map((a) => a.billNumber).join(', '),
-          })}
-        </Alert>
-      )}
       {record.isError && Object.keys(formState.errors).length === 0 && (
         <Alert tone="error">{apiErrorText(record.error) ?? t('genericError')}</Alert>
       )}
@@ -162,6 +163,8 @@ function CustomerPayments({ customerId }: { customerId: string }) {
   const { t } = useTranslation()
   const account = useCustomerAccount(customerId)
   const weekText = useWeekText()
+  // Kept here, not in the form: the form starts afresh (or goes away) once the balance changes.
+  const [saved, setSaved] = useState<{ customerId: string; payment: Payment } | null>(null)
   if (account.isPending) return <p className="text-muted">{t('loading')}</p>
   if (account.isError) return <Alert tone="error">{t('genericError')}</Alert>
   const a = account.data
@@ -180,10 +183,22 @@ function CustomerPayments({ customerId }: { customerId: string }) {
             : t('admin.payments.owesNothing')}
         </p>
       </header>
+      {saved?.customerId === customerId && (
+        <Alert tone="success">
+          {t('admin.payments.saved', { amount: formatMoney(saved.payment.amount) })}{' '}
+          {t('admin.payments.appliedTo', {
+            bills: saved.payment.allocations.map((b) => b.billNumber).join(', '),
+          })}
+        </Alert>
+      )}
       {/* Keyed on the amount owed so the form starts from the new balance after each payment. */}
       {a.owed > 0 && (
         <Card>
-          <RecordPaymentForm key={a.owed} account={a} />
+          <RecordPaymentForm
+            key={a.owed}
+            account={a}
+            onSaved={(payment) => setSaved({ customerId, payment })}
+          />
         </Card>
       )}
       <Card className="space-y-2">

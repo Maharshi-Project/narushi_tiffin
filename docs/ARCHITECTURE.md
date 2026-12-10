@@ -28,7 +28,7 @@ Use a **separate React PWA frontend and Spring Boot backend**, with PostgreSQL a
 | Backend hosting | Java/container-capable host (free tier for MVP, chosen later) | Spring Boot deployment |
 | File storage | S3-compatible object storage or Supabase Storage | UPI QR image |
 
-Select hosting providers only after checking current free-tier quotas, cold starts, sleep/inactivity rules, bandwidth, database limits and backup options. The MVP targets free tiers; record the choice in an ADR before deploying.
+Select hosting providers only after checking current free-tier quotas, cold starts, sleep/inactivity rules, bandwidth, database limits and backup options. The MVP targets free tiers; record the choice in an ADR before deploying. See ADR 0009 (proposed) for the researched options and recommendation.
 
 ## 3. High-level request flow
 
@@ -178,8 +178,9 @@ A customer's weekly bill (Monday–Saturday) is created when their first order o
 
 ## 12. PWA, WhatsApp and notifications
 
-- Cache app shell/static assets only; do not cache private order/bill data unsafely.
-- No offline order submission or background replay in MVP.
+- Cache app shell/static assets only; do not cache private order/bill data unsafely. The Workbox service worker (`vite-plugin-pwa`, `generateSW`) precaches the built files, answers page loads offline with `index.html`, and never touches `/api/*`. Icons and the manifest come from `public/logo.svg` (temporary until the final logo).
+- No offline order submission or background replay in MVP. Offline, `apiFetch` refuses state-changing requests before sending (`ApiError` code `OFFLINE`, "Nothing was sent"), a failed connection becomes the same clear error, and TanStack Query mutations use `networkMode: 'always'` with no retry so nothing is paused and sent later. An `OfflineBanner` shows on every screen while `navigator.onLine` is false, and checkout disables **Place order**.
+- Tests: `e2e/pwa.spec.ts` (manifest, service worker, offline reload; Chromium) and the offline checks in `e2e/mobile.spec.ts`. `npm run test:journey` (`playwright.journey.config.ts`, `journey/`) runs the whole week against the real backend with a throwaway Testcontainers PostgreSQL; it needs Docker and Java 21 and also runs in CI.
 - In-app notifications are rows written right after the transaction of the event they describe commits (confirmation, rejection, cancellation, change decision, bill finalised), in their own transaction so a failure cannot undo the event; the customer's bell polls them. Push notifications are post-MVP.
 - Use WhatsApp click-to-chat/share links for menu and bill handoff and admin messages. Automated WhatsApp Business API is post-MVP.
 

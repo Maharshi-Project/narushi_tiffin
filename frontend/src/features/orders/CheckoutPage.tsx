@@ -5,6 +5,7 @@ import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { apiErrorText } from '@/lib/api-error-text'
+import { useOnline } from '@/lib/use-online'
 import { formatDayLong, formatMoney } from '@/lib/format'
 import { useAddresses } from '../account/api'
 import { useMe } from '../auth/api'
@@ -28,6 +29,7 @@ import { checkoutKey, forgetCheckoutKey, toDraft } from './draft'
  */
 export function CheckoutPage() {
   const { t } = useTranslation()
+  const online = useOnline()
   const navigate = useNavigate()
   const { date } = useParams<{ date: string }>()
   const cart = useCart().menus[date!]
@@ -149,10 +151,11 @@ export function CheckoutPage() {
       {place.isError && (
         <Alert tone="error">{apiErrorText(place.error) ?? t('genericError')}</Alert>
       )}
+      {!online && <Alert>{t('offline.checkout')}</Alert>}
       <Button
         width="full"
         busy={place.isPending}
-        disabled={!addressId || menu.data.orderingState === 'CLOSED'}
+        disabled={!online || !addressId || menu.data.orderingState === 'CLOSED'}
         onClick={submit}
       >
         {t('checkout.place')}

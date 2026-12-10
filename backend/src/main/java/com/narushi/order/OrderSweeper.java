@@ -61,6 +61,11 @@ class OrderSweeper {
         }
     }
 
+    /**
+     * Sweeps now. Actions that change an order or decide a change request call this rather than {@link #sweepIfDue}:
+     * the menu day may have ended, or closing time passed, since the last sweep, and an expired order or lapsed
+     * request must never be decided. Call it before taking any lock, as it runs in its own transaction.
+     */
     void sweep() {
         Instant now = clock.now().toInstant();
         Integer[] counts = newTransaction.execute(

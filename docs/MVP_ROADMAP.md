@@ -11,7 +11,7 @@ Build incrementally. Prioritize a reliable end-to-end order → confirm → deli
 - [x] Configure Spring Security, JPA, PostgreSQL, Flyway, validation, OpenAPI.
 - [x] Add `.env.example` files with placeholders only.
 - [x] Configure lint/format and CI build checks.
-- [ ] Research free-tier hosting for backend and PostgreSQL (sleep policy, cold start, quotas, backups); record the choice as an ADR.
+- [x] Research free-tier hosting for backend and PostgreSQL (sleep policy, cold start, quotas, backups); record the choice as an ADR (ADR 0009, proposed).
 
 **Exit:** Both apps run locally; frontend can call backend health endpoint; Flyway connects to local PostgreSQL.
 
@@ -70,14 +70,14 @@ Build incrementally. Prioritize a reliable end-to-end order → confirm → deli
 
 ## Milestone 5 — PWA and launch QA
 
-- [ ] PWA manifest, icons (temporary until final logo), service worker, offline fallback.
-- [ ] No offline order submission; safe error state while offline.
-- [ ] Playwright critical journeys.
-- [ ] Test public menu data exposure, customer isolation, admin authorization.
-- [ ] Test deadline and closing-time boundaries in `Asia/Kolkata`.
-- [ ] Test concurrent limits (tiffin, dish, extra) and late-order confirmation.
-- [ ] Test change requests, expiry, lapse.
-- [ ] Test billing: duplicate prevention, adjustments, carry-forward, overpayment refusal, allocation.
+- [x] PWA manifest, icons (temporary until final logo), service worker, offline fallback (`e2e/pwa.spec.ts`).
+- [x] No offline order submission; safe error state while offline (offline banner, nothing queued).
+- [x] Playwright critical journeys: the whole week on the real backend (`npm run test:journey`, also in CI).
+- [x] Test public menu data exposure, customer isolation, admin authorization.
+- [x] Test deadline and closing-time boundaries in `Asia/Kolkata`.
+- [x] Test concurrent limits (tiffin, dish, extra) and late-order confirmation.
+- [x] Test change requests, expiry, lapse.
+- [x] Test billing: duplicate prevention, adjustments, carry-forward, overpayment refusal, allocation.
 - [ ] Deploy frontend/backend/database; configure HTTPS, CORS, secrets, backups and monitoring.
 - [ ] Pilot with a small group before full rollout.
 
@@ -97,14 +97,14 @@ Build incrementally. Prioritize a reliable end-to-end order → confirm → deli
 
 ## Release checklist
 
-- [ ] Backend authorization tested for every protected endpoint.
-- [ ] Public menu endpoints expose only published safe data.
-- [ ] No secrets in frontend bundle or repository.
-- [ ] Server calculates prices, deadlines, closing time and capacity.
-- [ ] Atomic/idempotent order creation and concurrency tests pass.
-- [ ] Late-order confirmation and edit approvals re-check limits.
-- [ ] Only delivered orders are billed; no order on two bills.
-- [ ] Payments never exceed outstanding; balances reconcile.
+- [x] Backend authorization tested for every protected endpoint.
+- [x] Public menu endpoints expose only published safe data.
+- [x] No secrets in frontend bundle or repository (checked 2026-12-10; `application-local.yml` holds local-only values).
+- [x] Server calculates prices, deadlines, closing time and capacity.
+- [x] Atomic/idempotent order creation and concurrency tests pass.
+- [x] Late-order confirmation and edit approvals re-check limits.
+- [x] Only delivered orders are billed; no order on two bills.
+- [x] Payments never exceed outstanding; balances reconcile.
 - [ ] QR image download tested on Android and iOS browsers.
 - [ ] WhatsApp payment-proof flow documented for customers/admin.
-- [ ] Backups, logs, provider quotas and free-tier sleep policies reviewed.
+- [ ] Backups, logs, provider quotas and free-tier sleep policies reviewed (researched in ADR 0009; set up at deploy).

@@ -156,6 +156,12 @@ Entry points:
 - Confirm destructive or consequential actions.
 - Use plain language.
 
+### Offline
+
+- A dark bar at the top of every screen while the phone has no connection: "You are offline. Pages already open stay visible. Ordering and saving changes need a connection." It goes away by itself when the connection returns.
+- Checkout says the order will not be sent automatically and disables **Place order**. Any other save made offline fails at once with "Nothing was sent"; nothing is queued.
+- The app still opens offline (from the installed app or a bookmark); screens that need data show their usual error until the connection is back.
+
 ## 8. Logo replacement readiness
 
 When the final logo is approved:

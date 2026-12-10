@@ -69,4 +69,28 @@ describe('apiFetch', () => {
     expect(error).toBeInstanceOf(ApiError)
     expect((error as ApiError).fields).toEqual({ pincode: 'Enter a 6-digit pincode' })
   })
+
+  it('does not send a change while offline and says nothing was sent', async () => {
+    const fetchMock = mockApi({ 'POST /api/orders': () => noContent() })
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    try {
+      const error = await apiFetch('/api/orders', { method: 'POST', body: {} }).catch((e) => e)
+      expect(error).toBeInstanceOf(ApiError)
+      expect((error as ApiError).code).toBe('OFFLINE')
+      expect((error as ApiError).message).toMatch(/Nothing was sent/)
+      expect(fetchMock).not.toHaveBeenCalled()
+    } finally {
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('turns a failed connection into a clear offline error', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+    const error = await apiFetch('/api/me').catch((e) => e)
+    expect(error).toBeInstanceOf(ApiError)
+    expect((error as ApiError).code).toBe('OFFLINE')
+    expect((error as ApiError).message).toBe(
+      'Could not reach the server. Check your connection and try again.',
+    )
+  })
 })

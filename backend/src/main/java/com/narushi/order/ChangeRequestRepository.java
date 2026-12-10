@@ -23,6 +23,10 @@ interface ChangeRequestRepository extends JpaRepository<OrderChangeRequest, UUID
 
     long countByStatus(ChangeRequestStatus status);
 
+    /** Read from the database, not the persistence context: used after taking the menu lock. */
+    @Query("select r.status from OrderChangeRequest r where r.id = :id")
+    ChangeRequestStatus currentStatus(UUID id);
+
     /** Pending requests lapse at their menu's closing time (BUSINESS_RULES §7). */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = """

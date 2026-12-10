@@ -1,3 +1,5 @@
+import i18n from '@/lib/i18n'
+
 /**
  * Calls the Spring Boot API on the app's own origin under /api (ADR 0008). The backend is the only authority for
  * business data. Handles the CSRF header and silently renews the 15-minute access token once per 401.
@@ -70,8 +72,14 @@ type RequestOptions = {
   body?: unknown
 }
 
+/** No connection: the request was not sent (offline) or never reached the server. Nothing is retried later. */
+export const OFFLINE = 'OFFLINE'
+
 export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const method = options.method ?? 'GET'
+  if (!SAFE_METHODS.has(method) && typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new ApiError(0, { code: OFFLINE, detail: i18n.t('offline.action') }, 'Offline')
+  }
   const send = async (forceCsrf = false) => {
     const headers: Record<string, string> = { Accept: 'application/json' }
     const isForm = options.body instanceof FormData
@@ -94,7 +102,13 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
     })
   }
 
-  let response = await send()
+  let response: Response
+  try {
+    response = await send()
+  } catch {
+    // fetch only rejects when the request could not be made at all (no network, server unreachable).
+    throw new ApiError(0, { code: OFFLINE, detail: i18n.t('offline.network') }, 'Network error')
+  }
   if (response.status === 403) {
     const problem = await parseProblem(response.clone())
     if (problem?.code === 'CSRF_INVALID') response = await send(true)

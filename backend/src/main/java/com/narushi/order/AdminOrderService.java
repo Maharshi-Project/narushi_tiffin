@@ -114,7 +114,7 @@ public class AdminOrderService {
      */
     @Transactional
     AdminOrderView confirm(UUID orderId, UUID adminId, List<PriceChange> prices) {
-        sweeper.sweepIfDue();
+        sweeper.sweep();
         CustomerOrder order = order(orderId);
         requireUnconfirmed(order);
         OrderableMenu menu = menus.lockForOrdering(order.getMenuId());
@@ -161,7 +161,7 @@ public class AdminOrderService {
      */
     @Transactional
     int confirmAll(LocalDate date, UUID adminId, List<UUID> orderIds) {
-        sweeper.sweepIfDue();
+        sweeper.sweep();
         OrderableMenu menu = menu(date);
         int confirmed = 0;
         for (CustomerOrder order : orders.findAllById(orderIds)) {
@@ -175,7 +175,7 @@ public class AdminOrderService {
 
     @Transactional
     AdminOrderView reject(UUID orderId, UUID adminId, String reason) {
-        sweeper.sweepIfDue();
+        sweeper.sweep();
         CustomerOrder order = order(orderId);
         requireUnconfirmed(order);
         OrderableMenu menu = menus.orderableById(order.getMenuId());
@@ -213,7 +213,7 @@ public class AdminOrderService {
     /** Marks one confirmed order delivered; it joins the customer's open bill for its week. */
     @Transactional
     AdminOrderView deliver(UUID orderId, UUID adminId) {
-        sweeper.sweepIfDue();
+        sweeper.sweep();
         CustomerOrder order = order(orderId);
         if (order.getStatus() != OrderStatus.CONFIRMED) {
             throw ApiException.conflict(
@@ -237,7 +237,7 @@ public class AdminOrderService {
      */
     @Transactional
     int deliverMany(LocalDate date, UUID adminId, List<UUID> orderIds) {
-        sweeper.sweepIfDue();
+        sweeper.sweep();
         OrderableMenu menu = menu(date);
         if (menu.date().isAfter(clock.today())) {
             throw ApiException.conflict(
@@ -269,7 +269,7 @@ public class AdminOrderService {
      */
     @Transactional
     AdminOrderView cancel(UUID orderId, UUID adminId, String reason) {
-        sweeper.sweepIfDue();
+        sweeper.sweep();
         CustomerOrder order = order(orderId);
         OrderStatus from = order.getStatus();
         if (!(from.unconfirmed() || from == OrderStatus.CONFIRMED || from == OrderStatus.DELIVERED)) {
@@ -287,7 +287,7 @@ public class AdminOrderService {
      */
     @Transactional
     int cancelMany(LocalDate date, UUID adminId, List<UUID> orderIds, String reason) {
-        sweeper.sweepIfDue();
+        sweeper.sweep();
         OrderableMenu menu = menu(date);
         List<CustomerOrder> due = orders.findAllById(orderIds).stream()
                 .filter(o -> o.getMenuId().equals(menu.id()) && o.getStatus() == OrderStatus.CONFIRMED)
@@ -388,7 +388,7 @@ public class AdminOrderService {
      */
     @Transactional
     AdminOrderView decideChange(UUID requestId, boolean approve, UUID adminId, String note) {
-        sweeper.sweepIfDue();
+        sweeper.sweep();
         OrderChangeRequest request =
                 changeRequests.findById(requestId).orElseThrow(() -> ApiException.notFound("Change request"));
         if (request.getStatus() != ChangeRequestStatus.PENDING) {
@@ -400,7 +400,14 @@ public class AdminOrderService {
         }
         CustomerOrder order = order(request.getOrderId());
         OrderableMenu menu = menus.lockForOrdering(order.getMenuId());
+        // Decisions on one order queue on its menu lock: another admin may have decided this request meanwhile.
+        if (changeRequests.currentStatus(requestId) != ChangeRequestStatus.PENDING) {
+            throw ApiException.conflict("CHANGE_NOT_PENDING", "This request has already been decided.");
+        }
         Instant now = now();
+        if (!now.isBefore(menu.closingAt())) {
+            throw ApiException.conflict("CHANGE_NOT_PENDING", "This request lapsed at closing time.");
+        }
         String what = request.getKind() == ChangeRequestKind.CANCEL ? "cancellation" : "change";
 
         if (!approve) {

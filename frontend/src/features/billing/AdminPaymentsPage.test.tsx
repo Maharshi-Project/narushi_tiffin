@@ -72,4 +72,40 @@ describe('AdminPaymentsPage', () => {
       })
     })
   })
+
+  it('confirms a payment that settles the account, after the form goes away', async () => {
+    let owed = 90
+    mockApi({
+      'GET /api/admin/debtors': () => json([debtor]),
+      'GET /api/admin/payments': () => json([]),
+      'GET /api/admin/customers/c1/account': () => json({ ...account, owed }),
+      'POST /api/admin/payments': () => {
+        owed = 0
+        return json(
+          {
+            id: 'p2',
+            customer: contact,
+            amount: 90,
+            method: 'UPI',
+            paidOn: '2026-12-10',
+            reference: null,
+            notes: null,
+            recordedAt: '2026-12-10T05:00:00Z',
+            allocations: [{ billId: 'b1', billNumber: 'W50-2026-C0007', amount: 90 }],
+          },
+          201,
+        )
+      },
+    })
+    renderRoutes([{ path: '/admin/payments', element: <AdminPaymentsPage /> }], '/admin/payments')
+
+    await userEvent.click(await screen.findByRole('button', { name: /Asha Patel/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Record payment' }))
+
+    expect(await screen.findByText('Owes nothing right now.')).toBeVisible()
+    expect(screen.queryByLabelText('Amount received (₹)')).not.toBeInTheDocument()
+    expect(
+      screen.getByText('Payment of ₹90 recorded. Applied to W50-2026-C0007', { exact: false }),
+    ).toBeVisible()
+  })
 })

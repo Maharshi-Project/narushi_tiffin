@@ -768,5 +768,12 @@
     "body": "You changed some settings but have not saved them.",
     "save": "Save",
     "discard": "Discard changes"
+  },
+  "offline": {
+    "title": "You are offline.",
+    "body": "Pages already open stay visible. Ordering and saving changes need a connection.",
+    "action": "You are offline. Connect to the internet and try again. Nothing was sent.",
+    "network": "Could not reach the server. Check your connection and try again.",
+    "checkout": "You are offline. Connect to the internet to place this order. It will not be sent automatically."
   }
 }

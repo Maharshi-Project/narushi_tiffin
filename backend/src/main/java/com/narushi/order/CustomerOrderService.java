@@ -81,6 +81,11 @@ class CustomerOrderService {
                 .filter(OrderableMenu::published)
                 .orElseThrow(() -> ApiException.notFound("Menu"));
         OrderableMenu menu = menus.lockForOrdering(found.id());
+        // The same checkout sent twice at once: the copy that waited for the lock returns the order the first made.
+        existing = orders.findByCustomerIdAndIdempotencyKey(customerId, request.idempotencyKey());
+        if (existing.isPresent()) {
+            return views.view(existing.get(), now());
+        }
         Instant now = now();
         OrderStatus status = switch (menu.orderingState(now)) {
             case OPEN -> OrderStatus.PLACED;
@@ -138,6 +143,7 @@ class CustomerOrderService {
     /** A customer may cancel an unconfirmed order at any time before it is confirmed. */
     @Transactional
     OrderView cancel(UUID customerId, UUID orderId) {
+        sweeper.sweep(); // an order whose menu day has ended is expired, not cancellable
         CustomerOrder order = own(customerId, orderId);
         if (!order.getStatus().unconfirmed()) {
             throw ApiException.conflict(

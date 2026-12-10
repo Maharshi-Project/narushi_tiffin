@@ -670,6 +670,39 @@ test.describe('whole app', () => {
     await expect(page.getByRole('button', { name: /^(More|Fewer)/ })).toHaveCount(0)
   })
 
+  test('offline: a banner explains, checkout is blocked and nothing is sent later', async ({
+    page,
+    context,
+  }) => {
+    await page.unroute('**/api/**')
+    let orderPosts = 0
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/orders') orderPosts++
+    })
+    await mockApi(page, 'customer')
+    await page.goto(`/menu/${menuDate}`)
+    await page
+      .getByRole('group', { name: 'Sabji or dal' })
+      .getByRole('button', { name: /^Sev Tomato/ })
+      .click()
+    await page.getByRole('group', { name: 'Bread' }).getByRole('button', { name: /^Roti/ }).click()
+    await page.getByRole('button', { name: 'Add Half tiffin to cart' }).click()
+    await page.goto(`/checkout/${menuDate}`)
+    await expect(page.getByRole('button', { name: 'Place order' })).toBeEnabled()
+
+    await context.setOffline(true)
+    await expect(page.getByText('Pages already open stay visible.', { exact: false })).toBeVisible()
+    await expect(
+      page.getByText(/to place this order\. It will not be sent automatically/),
+    ).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Place order' })).toBeDisabled()
+
+    await context.setOffline(false)
+    await expect(page.getByText(/You are offline/)).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Place order' })).toBeEnabled()
+    expect(orderPosts).toBe(0)
+  })
+
   test('viewport supports safe areas and never blocks zoom', async ({ page }) => {
     await page.goto('/')
     const viewport = await page.locator('meta[name="viewport"]').getAttribute('content')
