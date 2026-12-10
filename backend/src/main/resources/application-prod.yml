@@ -1,0 +1,18 @@
+# Production (SPRING_PROFILES_ACTIVE=prod, ADR 0009). Secrets come only from environment variables; see deploy/api.env.example.
+server:
+  # Caddy on the VM terminates HTTPS and sends X-Forwarded-Proto/For; trust them so the app knows requests are HTTPS.
+  # The container listens on 127.0.0.1 only, so nothing else can send these headers.
+  forward-headers-strategy: framework
+
+spring:
+  datasource:
+    hikari:
+      # Supabase Free's session pooler allows few connections; the sweep and admin writes fit in 5.
+      maximum-pool-size: 5
+
+# The API description is for development only.
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

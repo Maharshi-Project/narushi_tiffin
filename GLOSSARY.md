@@ -39,15 +39,23 @@ A curry the kitchen cooks for a menu: a sabji (such as Sev Tomato or Pata Gobi) 
 _Avoid_: Item, recipe, food, curry
 
 **Base**:
-The roti or rice served with a dish.
+The second half of a pair, served with a dish: a bread or a rice item. The builder shows breads and rice under their own names ("Bread", "Rice").
 _Avoid_: Carb, staple, side
 
+**Bread**:
+A base made of countable pieces, such as roti, puri, paratha, thepla or bhakri. A bread has a set size.
+_Avoid_: Roti (as the general term), chapati
+
+**Rice**:
+A base served by the portion rather than in pieces, such as plain rice, jeera rice, pulao, biryani or khichdi. A rice has no set size.
+_Avoid_: Bhaat (in code and UI text)
+
 **Pair**:
-One dish with one base, such as sabji-roti, dal-rice, dal-roti or sabji-rice. Pairs are what tiffins are filled with and what the kitchen counts.
+One dish with one base. Which pairs are allowed depends on where they sit in the tiffin: the first pair is a sabji or dal with a bread (sabji-roti, dal-roti); the second pair, only in a Full, is a dal with a rice (dal-rice). Sabji-rice is not a pair. Pairs are what tiffins are filled with and what the kitchen counts.
 _Avoid_: Combo, portion
 
 **Set**:
-The fixed number of pieces of a base served in one pair, such as 4 rotis or 5 puris. Each base in the catalogue has its own set size.
+The fixed number of pieces of a bread served in one pair, such as 4 rotis or 5 puris. Each bread in the catalogue has its own set size; rice has none.
 _Avoid_: Pair, serving
 
 **Tiffin**:
@@ -55,8 +63,16 @@ One packed lunch box, filled with the pairs the customer chose from that day's m
 _Avoid_: Meal, box, thali
 
 **Tiffin size**:
-Half or Full, decided by how many pairs the customer chose: one pair is a Half, two pairs are a Full (by default sabji-roti + dal-rice; any two pairs, including the same one twice).
+Half or Full, decided by how many pairs the tiffin holds.
 _Avoid_: Plan, package, variant
+
+**Half tiffin**:
+One pair: a sabji or a dal with one set of bread, such as sev tomato + roti or mug dal + roti.
+_Avoid_: Mini, small
+
+**Full tiffin**:
+A Half plus one dal and one rice: first pair sabji or dal + bread, second pair dal + rice. It has the same one set of bread as a Half. Two sabji + bread pairs, or any other combination, is not a Full. A Full can only be ordered when the menu has an available dal and an available rice.
+_Avoid_: Double, large
 
 **Standard price**:
 The price of a Half or Full tiffin before any location charge; the "From ₹60 / ₹80" a guest sees.

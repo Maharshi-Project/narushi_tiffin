@@ -1,0 +1,6 @@
+<!-- Temporary placeholder mark until the final logo is approved (ADR 0003).
+     All install icons (Android, iOS, favicon) are generated from this file at build time. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#A71920"/>
+  <text x="256" y="345" font-family="Helvetica, Arial, sans-serif" font-size="260" font-weight="700" fill="#F6E8CF" text-anchor="middle">N</text>
+</svg>

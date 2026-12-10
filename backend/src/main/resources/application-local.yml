@@ -1,0 +1,9 @@
+# Local development only (./mvnw spring-boot:run activates this profile). Never use these values anywhere else.
+app:
+  auth:
+    jwt-secret: local-development-only-secret-not-for-production-use
+    cookie-secure: false
+    bootstrap-admin:
+      mobile: "9999999999"
+      password: admin-local-only
+      full-name: Local Admin

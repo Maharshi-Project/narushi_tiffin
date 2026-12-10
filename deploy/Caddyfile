@@ -1,0 +1,33 @@
+# /etc/caddy/Caddyfile on the Oracle VM (ADR 0009). Caddy gets the HTTPS certificate by itself.
+# Replace __API_HOST__ (e.g. api.203-0-113-7.sslip.io) and __PROXY_SECRET__ (the same value as the
+# PROXY_SHARED_SECRET variable in Cloudflare Pages); docs/DEPLOYMENT.md shows the command.
+
+__API_HOST__ {
+	encode gzip
+
+	# Uptime checks may call the health check directly.
+	handle /api/health {
+		reverse_proxy 127.0.0.1:8080
+	}
+
+	# Everything else must come through the Cloudflare Pages Function, which adds the shared secret.
+	@fromPages {
+		path /api/*
+		header X-Proxy-Secret __PROXY_SECRET__
+	}
+	handle @fromPages {
+		request_header -X-Proxy-Secret
+		reverse_proxy 127.0.0.1:8080
+	}
+
+	handle {
+		respond 404
+	}
+
+	log {
+		output file /var/log/caddy/api.log {
+			roll_size 10mb
+			roll_keep 5
+		}
+	}
+}

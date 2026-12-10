@@ -1,0 +1,56 @@
+spring:
+  application:
+    name: narushi-tiffin-api
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/narushi_tiffin}
+    username: ${DB_USERNAME:narushi}
+    password: ${DB_PASSWORD:narushi}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+        # Loads order lines for many orders in a few queries instead of one per order.
+        default_batch_fetch_size: 50
+  flyway:
+    locations: classpath:db/migration
+  servlet:
+    multipart:
+      # The UPI QR upload; the service itself refuses images over 2 MB with a clear message.
+      max-file-size: 3MB
+      max-request-size: 3MB
+
+server:
+  port: ${PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+app:
+  business-timezone: Asia/Kolkata
+  auth:
+    # Required: at least 32 random bytes. Generate with: openssl rand -base64 48
+    jwt-secret: ${JWT_SECRET:}
+    access-token-ttl: 15m
+    refresh-token-ttl: 30d
+    cookie-secure: ${COOKIE_SECURE:true}
+    # First admin, created at startup only while no admin exists (ADR 0006).
+    bootstrap-admin:
+      mobile: ${ADMIN_BOOTSTRAP_MOBILE:}
+      password: ${ADMIN_BOOTSTRAP_PASSWORD:}
+      full-name: ${ADMIN_BOOTSTRAP_NAME:Admin}

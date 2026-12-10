@@ -54,3 +54,38 @@ A mobile-first PWA for a lunch tiffin service currently managed through WhatsApp
 6. A notification or WhatsApp handoff failure must not undo a committed order, confirmation, bill or payment.
 7. Keep the first release small; no payment gateway, automated WhatsApp API, microservices, or route optimization in MVP.
 8. Keep the app usable on low-cost Android devices and modest mobile connections.
+
+## Local development
+
+Prerequisites: Java 21, Node (version in `frontend/.nvmrc`), Docker.
+
+```sh
+# 1. Database (PostgreSQL 17 on localhost:5432)
+docker compose up -d
+
+# 2. Backend API on http://localhost:8080 (local profile: Flyway migrates, a local admin is created)
+cd backend && ./mvnw spring-boot:run
+
+# 3. Frontend on http://localhost:5173 (forwards /api to the backend, ADR 0008)
+cd frontend && npm install && npm run dev
+```
+
+Local admin login: mobile `99999 99999`, password `admin-local-only` (you will be asked to set a new password). These come from `backend/src/main/resources/application-local.yml` and exist only locally.
+
+To see a menu end to end: as the admin, add your pincodes under **Delivery areas**, add dishes, bases and extras under **Catalogue**, then open a day under **Menus**, pick items and **Publish**. The home page (logged out) then shows that menu with the tiffin builder and cart. To order, sign up as a customer, approve them in **Customers** (their pincode must be a delivery area), check out from the cart, then confirm the order under **Orders**; **Kitchen** shows what to cook.
+
+To bill a week: on or after the menu day, mark confirmed orders delivered under **Orders** (one at a time, or **Mark N delivered** with the Confirmed filter, optionally for one pincode). Each customer's bill for the week appears under **Bills** and under **My bills** for the customer. After Saturday, **Finalise ready bills**, open a bill to add a credit or charge or **Share on WhatsApp**, and record money received under **Payments**. Upload the business UPI QR under **Settings** and turn on **Show to customers** so it appears on customers' bills.
+
+**On your phone:** run the frontend with `npm run dev -- --host` and open `http://<your-mac-ip>:5173` on the same Wi-Fi (`ipconfig getifaddr en0` shows the IP). API calls go through the dev server, so nothing else needs configuring. Installing to the home screen needs HTTPS, so test that after deployment.
+
+API docs: http://localhost:8080/swagger-ui.html.
+
+Checks (also run in CI):
+
+```sh
+cd backend && ./mvnw verify          # tests (Testcontainers needs Docker) + format check; ./mvnw spotless:apply to format
+cd frontend && npm run lint && npm run format:check && npm run typecheck && npm test && npm run build
+cd frontend && npm run test:e2e      # iPhone/Android checks in WebKit and Chromium
+```
+
+Configuration is via environment variables listed in `.env.example`.

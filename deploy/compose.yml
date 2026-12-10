@@ -1,0 +1,20 @@
+# The API on the Oracle VM (ADR 0009). From the repository root on the VM:
+#   docker compose -f deploy/compose.yml up -d --build
+# Secrets live in deploy/api.env (copy api.env.example; never commit it).
+services:
+  api:
+    build: ../backend
+    image: narushi-api
+    restart: unless-stopped
+    env_file: api.env
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+    # Only Caddy on the same VM can reach it; Caddy adds HTTPS in front.
+    ports:
+      - "127.0.0.1:8080:8080"
+    mem_limit: 1536m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
