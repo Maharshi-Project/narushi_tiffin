@@ -2,3 +2,6 @@
 .env
 .env.*
 !.env.example
+
+# Production secrets on the VM (deploy/api.env.example is the template)
+deploy/api.env

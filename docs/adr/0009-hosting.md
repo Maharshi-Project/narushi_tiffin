@@ -142,7 +142,7 @@ Sources: [Always Free resources](https://docs.oracle.com/en-us/iaas/Content/Free
 - **A1 limits:**
   - "1,500 OCPU hours and 9,000 GB hours per month … equivalent to **2 OCPUs and 12 GB of memory**", as one or two instances. Older blog posts quote 4 OCPU / 24 GB; that is **no longer current**.
   - Other Always Free resources: 200 GB of block storage (the boot volume defaults to 50 GB), **five volume backups**, 10 TB of outbound data a month, and 20 GB of Object Storage with 50,000 API requests a month.
-- **The VM:** **1 OCPU / 6 GB** (`VM.Standard.A1.Flex`), which leaves half of the allowance free.
+- **The VM:** **1 OCPU / 3 GB** (`VM.Standard.A1.Flex`); see the measurement under idle reclamation. It can be resized later (stop, edit shape, start).
   - Run the container with `--memory=1536m`. With the Dockerfile's `-XX:MaxRAMPercentage=75`, that gives about 1.1 GB of heap.
 - **Credit card:** "most users need a mobile phone number and a credit card". Oracle may place a temporary verification hold. "Your credit card will not be charged unless you upgrade your account." Debit cards with a major card logo that need no PIN are accepted.
   - The Free Trial adds $300 of credits for up to 30 days. **Create only Always Free shapes during the trial,** and keep A1 within 2 OCPU / 12 GB. Otherwise A1 instances are disabled at trial end and deleted 30 days later.
@@ -156,11 +156,11 @@ Sources: [Always Free resources](https://docs.oracle.com/en-us/iaas/Content/Free
 
 - **The rule:** Oracle "may reclaim" an Always Free instance when, over 7 days, **all** of these hold: CPU p95 below 20 %, network below 20 %, and (A1 only) memory below 20 %.
 - **This app's position:** it idles well below 20 % on CPU and network, so **memory is the only metric keeping it out of "idle"**.
-  - On a 6 GB VM, 20 % is 1.2 GB.
-  - The OS, Docker daemon, Caddy and the JVM container together use roughly 1.0–1.5 GB (estimate, unmeasured). **That is close to the threshold.**
+  - **Measured 2026-12-11:** the production image (`SPRING_PROFILES_ACTIVE=prod`, arm64) uses about **390 MB** idle after start-up. The whole VM (Ubuntu, Docker, Caddy, the API) should use roughly 0.7–0.9 GB; this part is an estimate.
+  - 20 % of 6 GB is 1.2 GB, which this app would **not** reach, so a 6 GB VM would look idle. 20 % of 3 GB is 0.6 GB, which it clears, with room left to build the image on the VM (Maven needs about 1–1.5 GB while building). Hence **3 GB**.
   - Do **not** run artificial CPU or memory load to dodge the policy.
 - **Measure it in week one.** In the OCI Console, open **Compute → Instances → the instance → Metrics** and look at the memory-utilisation and CPU-utilisation charts. The Oracle Cloud Agent's compute monitoring plugin must be enabled; it is the platform-image default (*unverified*).
-  - If memory sits below 20 %, expect a warning, and either accept the recovery plan below or move to a smaller shape (1 OCPU / 4 GB) where the same use is above 20 %.
+  - If memory sits below 20 %, expect a warning, and either accept the recovery plan below or move to a smaller shape (1 OCPU / 2 GB, building the image elsewhere) where the same use is above 20 %.
 - **Warning emails:**
   - Oracle's docs don't describe the notice. *Unverified.* Users report an email after 7 idle days that names a stop date about a week later. They also report that a reclaimed instance is **stopped**, and can be started again if the shape has capacity.
   - Make sure the tenancy administrator's email (the sign-up email) is the business email and is read. Add a mail filter that flags messages from Oracle Cloud mentioning "idle", "reclaim" or "Always Free".
@@ -176,7 +176,7 @@ The database lives in Supabase, not on the VM. **Reclamation cannot lose order o
    - If it fails with "out of host capacity", retry over the following hours. Ordering stops while the API is down.
    - After it starts, check `https://<api-domain>/api/health`. The container restarts by itself through `--restart unless-stopped`, and Caddy is a systemd service.
 3. **If the instance was deleted or won't start, recreate it:**
-   1. Create a new A1 instance in the same VCN and subnet (1 OCPU / 6 GB, Ubuntu, the same SSH key). If you made a **boot-volume backup** (step 12 of the checklist), create the instance from it; this skips steps ii–iv.
+   1. Create a new A1 instance in the same VCN and subnet (1 OCPU / 3 GB, Ubuntu, the same SSH key). If you made a **boot-volume backup** (step 12 of the checklist), create the instance from it; this skips steps ii–iv.
    2. Install Docker and Caddy, and re-apply the iptables rules for 80 and 443.
    3. Restore `/opt/narushi/api.env` from the owner's password manager (§6) and `/etc/caddy/Caddyfile` from this ADR.
    4. `git clone`, `docker build`, then `docker run` (§2).
@@ -384,7 +384,7 @@ Supabase Free has no backups, so the project makes its own. They must be stored 
    5. Set up the mail filter for idle and reclamation notices (§2).
 4. **The VM:**
    1. Create a VCN with the wizard (public subnet).
-   2. Create a `VM.Standard.A1.Flex` instance: **1 OCPU, 6 GB**, Canonical Ubuntu (latest LTS, aarch64), your SSH public key, and a public IPv4 address. If you see "out of host capacity", retry later.
+   2. Create a `VM.Standard.A1.Flex` instance: **1 OCPU, 3 GB**, Canonical Ubuntu (latest LTS, aarch64), your SSH public key, and a public IPv4 address. If you see "out of host capacity", retry later.
    3. Add security-list ingress rules for TCP 80 and 443 from anywhere, and TCP 22 from your IP address if possible.
    4. SSH in. Run `apt update && apt upgrade`. Install Docker (Docker's apt repository), Caddy (Caddy's apt repository) and `unattended-upgrades`.
    5. Add the iptables rules for 80 and 443 and run `netfilter-persistent save` (§2).
@@ -483,11 +483,22 @@ The research was done on 2026-12-10, before the owner chose. Full figures are on
   - Optional: check the shared secret in Spring instead of Caddy.
   - Consider disabling SpringDoc in production. Caddy already hides it.
 
-## Open decisions (owner)
+## Decisions made (2026-12-11)
 
-1. **The domain name:** a custom app domain or `*.pages.dev`, and the API subdomain (required).
-2. **Supabase Free with self-made nightly backups,** or **Pro at $25/month** for managed daily backups.
-3. **The shared secret** (`PROXY_SHARED_SECRET`): add it at launch or later.
+1. **No custom domain for the pilot.**
+   - The app runs on `<project>.pages.dev`.
+   - The API runs on `api.<vm-ip-with-dashes>.sslip.io`, a free wildcard DNS name, so Caddy can get a certificate.
+   - Choose a real domain before going wider than the pilot, because moving logs everyone out and moves the installed PWA.
+2. **Supabase Free**, with the nightly backup below.
+3. **The shared secret is on from launch.** `deploy/Caddyfile` answers only `/api/health` without it.
+4. **Backups use GitHub Actions artifacts** (`.github/workflows/backup.yml`): an encrypted `pg_dump` of `public`, kept 30 days.
+   - This replaces OCI Object Storage from §4 for now: there is no extra account or key to manage.
+   - The dump, encrypt, decrypt and restore round trip was tested locally on PostgreSQL 17.
+5. **Production config:**
+   - `backend/src/main/resources/application-prod.yml`: forwarded headers trusted, HikariCP pool of 5, Swagger and OpenAPI off. `ProductionProfileTests` checks all three.
+   - `deploy/compose.yml` and `deploy/api.env.example`.
+   - The Pages Function: `frontend/functions/api/[[path]].ts`, tested in `proxy.test.ts`.
+   - The step-by-step guide: `docs/DEPLOYMENT.md`.
 
 ## Not verified
 
@@ -502,5 +513,5 @@ The research was done on 2026-12-10, before the owner chose. Full figures are on
   - Whether the ephemeral public IP survives stop/start.
   - The exact iptables rule position on current Ubuntu images.
   - Free alarm quotas.
-  - My memory estimate (1.0–1.5 GB used on a 6 GB VM, close to the 20 % threshold).
+  - The whole-VM memory use (the API's own ~390 MB was measured; the OS, Docker and Caddy share is estimated).
 - **Supabase:** behaviour at the 500 MB limit, and the server's Postgres major version.
