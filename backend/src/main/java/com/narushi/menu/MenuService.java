@@ -109,12 +109,13 @@ public class MenuService {
         boolean hasDish = menu.getItems().stream()
                 .anyMatch(i -> i.isAvailable()
                         && items.get(i.getCatalogueItemId()).kind().isDish());
-        boolean hasBase = menu.getItems().stream()
+        // Every tiffin starts with a sabji or dal + a bread (BUSINESS_RULES §3, §4); rice alone cannot make a Half.
+        boolean hasBread = menu.getItems().stream()
                 .anyMatch(i ->
-                        i.isAvailable() && items.get(i.getCatalogueItemId()).kind() == ItemKind.BASE);
-        if (!hasDish || !hasBase) {
+                        i.isAvailable() && items.get(i.getCatalogueItemId()).kind() == ItemKind.BREAD);
+        if (!hasDish || !hasBread) {
             throw ApiException.conflict(
-                    "MENU_INCOMPLETE", "Add at least one available dish and one available base before publishing");
+                    "MENU_INCOMPLETE", "Add at least one available sabji or dal and one bread before publishing");
         }
         menu.publish(clock.now().toInstant());
         return adminView(menu, items);
@@ -155,9 +156,9 @@ public class MenuService {
             if (catalogueItem == null) {
                 throw ApiException.invalidField("items[%d]".formatted(i), "This catalogue item does not exist");
             }
-            if (item.itemLimit() != null && catalogueItem.kind() == ItemKind.BASE) {
+            if (item.itemLimit() != null && catalogueItem.kind().isBase()) {
                 throw ApiException.invalidField(
-                        "items[%d].itemLimit".formatted(i), "Limits apply to dishes and extras, not bases");
+                        "items[%d].itemLimit".formatted(i), "Limits apply to dishes and extras, not breads or rice");
             }
             MenuItem menuItem = existing.get(item.catalogueItemId());
             if (menuItem == null) {
@@ -296,7 +297,8 @@ public class MenuService {
             switch (c.kind()) {
                 case SABJI, DAL ->
                     dishes.add(new PublicDish(item.getId(), c.kind(), c.name(), c.description(), soldOut));
-                case BASE -> bases.add(new PublicBase(item.getId(), c.name(), c.description(), c.setSize(), soldOut));
+                case BREAD, RICE ->
+                    bases.add(new PublicBase(item.getId(), c.kind(), c.name(), c.description(), c.setSize(), soldOut));
                 case EXTRA -> extras.add(new PublicExtra(item.getId(), c.name(), c.description(), c.price(), soldOut));
             }
         }

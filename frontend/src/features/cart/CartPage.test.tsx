@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { publicMenu } from '@/test/fixtures'
 import { clearCookies, json, mockApi, problem } from '@/test/mock-api'
@@ -39,6 +40,30 @@ describe('CartPage', () => {
       'href',
       '/login?next=%2Fcart',
     )
+  })
+
+  it('stops quantities at 1; Remove takes a line out', async () => {
+    updateCart((c) =>
+      setExtraQuantity(
+        addTiffin(c, '2026-12-10', [{ dishId: 'sev', baseId: 'roti' }], 1),
+        '2026-12-10',
+        'jamun',
+        1,
+      ),
+    )
+    mockApi({
+      'GET /api/public/menus/2026-12-10': () => json(publicMenu),
+      'GET /api/me': () => problem(401, 'UNAUTHENTICATED'),
+      'POST /api/auth/refresh': () => problem(401, 'SESSION_EXPIRED'),
+    })
+    renderRoutes(routes, '/cart')
+
+    await screen.findByText('Sev Tomato + Roti')
+    for (const fewer of screen.getAllByRole('button', { name: 'Fewer' })) {
+      expect(fewer).toBeDisabled()
+    }
+    await userEvent.click(screen.getByRole('button', { name: 'Remove: Sev Tomato + Roti' }))
+    expect(screen.queryByText('Sev Tomato + Roti')).not.toBeInTheDocument()
   })
 
   it('flags lines whose menu is gone', async () => {

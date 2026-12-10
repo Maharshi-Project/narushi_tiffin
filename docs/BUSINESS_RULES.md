@@ -19,27 +19,33 @@ This document is authoritative for business behaviour. Backend services must enf
 - Signup collects full name, mobile number, password and a first address (optional label such as Home/Office/Work, house/building number, society/company name, locality, city area, pincode). Customers add, edit, label and choose their default address in their account.
 - Login is mobile number + password (ADR 0006). Forgotten passwords are reset by an admin issuing a temporary password, which the customer must change at next login. Nobody can read a password.
 - New accounts are `PENDING`; only `APPROVED` customers may order. `REJECTED` and `BLOCKED` customers cannot order. Blocking keeps existing orders and bills.
+- The admin may approve several pending customers, or block several approved customers (with one optional note), at once. Customers not in the required status are skipped, never changed.
 - Public menu endpoints must never expose customer, order, billing, admin or internal settings data.
 
 ## 3. Catalogue and menus
 
-- The **catalogue** holds every dish (kind `SABJI` or `DAL`), base (kind `BASE`, e.g. Roti, Rice, Puri) and extra (kind `EXTRA`).
-  - Bases have a **set** size (pieces per pair, e.g. Roti 4, Puri 5); uncountable bases such as rice have none.
+- The **catalogue** holds every dish (kind `SABJI` or `DAL`), base and extra (kind `EXTRA`). A base is either a bread (kind `BREAD`, e.g. Roti, Puri, Paratha, Thepla, Bhakri) or a rice (kind `RICE`, e.g. Plain rice, Jeera rice, Pulao, Biryani, Khichdi). The builder shows them by category: Sabji, Dal, Bread, Rice.
+  - Only breads may have a **set** size (pieces per pair, e.g. Roti 4, Puri 5); rice never has one.
   - Extras have a single price, the same in every delivery area.
 - Catalogue items are created and edited only in the Catalogue section. They are never deleted, only switched off. Edits affect future menus only; orders keep their own copies.
 - One **menu** per date (lunch only). Lifecycle: `DRAFT` → `PUBLISHED`. Draft menus are admin-only; published menus are public. Menus may be published days ahead (e.g. a whole week).
 - The admin builds a menu by selecting catalogue items. Per menu, each selected item has an on/off switch and an optional limit (pairs for dishes, quantity for extras). The menu builder cannot edit catalogue items.
-- Only switched-on catalogue items can be added to a menu; an item switched off later stays on menus that already have it. Limits apply to dishes and extras, not bases.
-- Publishing needs at least one available dish and one available base. Publishing is one-way (there is no unpublish); publishing again changes nothing. Menus for past dates cannot be changed.
+- Only switched-on catalogue items can be added to a menu; an item switched off later stays on menus that already have it. Limits apply to dishes and extras, not breads or rice.
+- Publishing needs at least one available dish (a sabji or a dal) and at least one available bread, so a Half can always be ordered; rice alone is not enough. Without an available dal and an available rice the menu offers Half tiffins only. Publishing is one-way (there is no unpublish); publishing again changes nothing. Menus for past dates cannot be changed.
 - Close ordering applies to a published menu whose closing time is still ahead; the deadline moves back with it if needed.
 - Customers see an item switched off for the day, or with a limit of zero, as "Sold out".
 - Once a menu has orders, a selected item can only be switched unavailable, never removed. Existing orders stand; the app lists the affected customers so the admin can contact them. New orders cannot pick that item.
 
 ## 4. Tiffins and orders
 
-- A **pair** is exactly one dish + one base. Two bases (roti + rice) or two dishes (sabji + dal) are not a pair.
-- A **Half** tiffin is one pair; a **Full** tiffin is two pairs. Any pairs are allowed, including the same pair twice. The default Full is sabji-roti + dal-rice.
+- A **pair** is exactly one dish + one base (a bread or a rice). Two bases (roti + rice) or two dishes (sabji + dal) are not a pair.
+- A **Half** tiffin is one pair: a sabji or a dal + a bread (one set).
+- A **Full** tiffin is a Half plus one dal and one rice, stored as two pairs in this order: pair 1 = sabji or dal + bread; pair 2 = dal + rice. The bread in a Full is the same one set as in a Half; the second pair has rice, not more bread.
+  - Allowed: sev tomato + roti (Half); mug dal + roti (Half); sev tomato + roti, mug dal + rice (Full); mug dal + roti, mug dal + rice (Full).
+  - Not allowed: sabji + rice as a Half; two sabji + bread pairs (or any other two pairs) as a Full; a Full with the dal + rice pair first.
+  - A Full can be ordered only when the day's menu has an available dal and an available rice.
 - Customers build a tiffin one pair at a time; a tiffin can never have three items or more than two pairs.
+- The server checks these rules on every order, edit before the deadline and edit change request (same rule everywhere); a wrong item is reported against that pair's dish or base (`tiffins[i].pairs[j].dishId` / `baseId`), e.g. "Choose a dal from this day's menu".
 - An **order** belongs to one menu and one address and holds one or more tiffin lines (identical tiffins grouped with a quantity) plus optional extras. A customer may have several orders for the same menu.
 - Orders carry no payment method; every order is settled through the weekly bill (ADR 0005).
 
@@ -90,6 +96,7 @@ Customer edits and cancellations:
 - A customer may **cancel** an unconfirmed order (`PLACED` or `LATE_PLACED`) at any time before it is confirmed. A `PLACED` order may be **edited** before the deadline and stays `PLACED`. A `LATE_PLACED` order can be cancelled but not edited.
 - An edit or cancellation of a `CONFIRMED` order becomes a **change request**, which customers can send only before the deadline. The confirmed order stands unchanged until the admin approves; rejecting leaves it unchanged. A request still pending at closing time **lapses**. At most one pending change request per order.
 - After the deadline, only the admin can cancel a confirmed or delivered order (reason required).
+- **Bulk cancel**: the admin can cancel several confirmed orders of one menu at once with one reason the customers will see (e.g. the kitchen cannot cook that day). Of the orders listed, only those still `CONFIRMED` on that menu are cancelled, each exactly like a single admin cancellation (pending change request lapses, status history, "order cancelled" notification); the rest are left alone.
 
 Decisions taken while building (Milestone 3):
 - Only `PLACED` orders can be edited, and only before the deadline; edits are re-priced and re-checked against limits.
@@ -118,7 +125,7 @@ Every status transition must be authorised and atomic, update `updated_at`, and 
 For a menu, from `CONFIRMED` and `DELIVERED` orders:
 - Tiffin count (total, Half, Full).
 - Pairs per dish (e.g. Sev Tomato 34, Pata Gobi 12, Mug Dal 41).
-- Pairs per base, and pieces for countable bases (pairs × set size, e.g. Roti 58 pairs = 232 rotis).
+- Pairs per base, marked bread or rice, and pieces for breads with a set size (pairs × set size, e.g. Roti 58 pairs = 232 rotis).
 - Extras by quantity.
 
 The confirm-all popup shows the same counts for the orders about to be confirmed.
@@ -158,7 +165,19 @@ Decisions taken while building (Milestone 4):
 
 ## 12. Notifications and WhatsApp
 
-- **In-app notifications** (bell icon + list, seen next time the customer opens the app) for: order confirmed (with final price), order rejected, order cancelled by admin, change request approved/rejected, weekly bill finalised.
+- **In-app notifications** for customers (bell icon + list, seen next time the customer opens the app) for: order confirmed (with final price), order rejected, order cancelled by admin, change request approved/rejected, weekly bill finalised.
+- **Admin notifications**: every enabled admin gets their own copy (each admin reads their own) for customer actions only, never for what an admin did:
+
+  | Type | When | Title | Body | Opens |
+  |---|---|---|---|---|
+  | `CUSTOMER_SIGNED_UP` | a customer signs up (pending) | New signup | {name} ({customer code}) is waiting for approval. | `/admin/customers` |
+  | `ORDER_PLACED` | an order is placed before the deadline | New order {number} | {name}: {n} tiffin(s) for {day}. | `/admin/orders?date={date}` |
+  | `LATE_ORDER_PLACED` | an order is placed after the deadline | Late order {number} | {name} ordered after the deadline for {day}. Confirm or reject it. | `/admin/orders?date={date}` |
+  | `ORDER_CANCELLED_BY_CUSTOMER` | a customer cancels their unconfirmed order | Order {number} cancelled | {name} cancelled their order for {day}. | `/admin/orders?date={date}&show=CLOSED` |
+  | `CHANGE_REQUESTED` | a customer asks to change or cancel a confirmed order | Change request for {number} | {name} asked to change (or cancel) their order for {day}. | `/admin/change-requests` |
+
+  {day} is the menu date in `Asia/Kolkata`, e.g. "Thu, 10 Dec".
+- Unread notifications are highlighted; tapping one opens its link and marks that one read; "Mark all as read" clears the rest. Each user only ever sees and marks their own.
 - The checkout success screen tells the customer when orders are usually confirmed (configurable, e.g. "by 11:00").
 - The admin order list shows customer name and phone with a WhatsApp button and prefilled text for rejections and cancellations.
 - Push notifications and automated WhatsApp Business API are post-MVP.

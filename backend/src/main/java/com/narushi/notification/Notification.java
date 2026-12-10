@@ -10,7 +10,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 
-/** An in-app message for a customer (bell + list), read the next time they open the app. */
+/** An in-app message for a customer or an admin (bell + list), read the next time they open the app. */
 @Entity
 @Table(name = "notifications")
 class Notification {
@@ -19,7 +19,7 @@ class Notification {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    private UUID customerId;
+    private UUID userId;
 
     @Enumerated(EnumType.STRING)
     private NotificationType type;
@@ -36,8 +36,8 @@ class Notification {
 
     protected Notification() {}
 
-    Notification(UUID customerId, NotificationType type, String title, String body, String link, Instant now) {
-        this.customerId = customerId;
+    Notification(UUID userId, NotificationType type, String title, String body, String link, Instant now) {
+        this.userId = userId;
         this.type = type;
         this.title = title;
         this.body = body;
@@ -67,6 +67,13 @@ class Notification {
 
     Instant getReadAt() {
         return readAt;
+    }
+
+    /** Marks it read; reading it again keeps the first time. */
+    void markRead(Instant now) {
+        if (readAt == null) {
+            readAt = now;
+        }
     }
 
     Instant getCreatedAt() {

@@ -154,7 +154,13 @@ export type KitchenSummary = {
   full: number
   value: number
   dishes: { menuItemId: string; name: string; pairs: number }[]
-  bases: { menuItemId: string; name: string; pairs: number; pieces: number | null }[]
+  bases: {
+    menuItemId: string
+    kind?: 'BREAD' | 'RICE'
+    name: string
+    pairs: number
+    pieces: number | null
+  }[]
   extras: { menuItemId: string; name: string; quantity: number }[]
 }
 
@@ -274,6 +280,19 @@ export function useDeliverMany(date: string) {
       apiFetch<{ delivered: number }>(`/api/admin/menus/${date}/deliver`, {
         method: 'POST',
         body: { orderIds },
+      }),
+    onSuccess: () => invalidateAdmin(queryClient),
+  })
+}
+
+/** Cancels the listed confirmed orders of one day with one reason for everyone. */
+export function useCancelMany(date: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ orderIds, reason }: { orderIds: string[]; reason: string }) =>
+      apiFetch<{ cancelled: number }>(`/api/admin/menus/${date}/cancel`, {
+        method: 'POST',
+        body: { orderIds, reason },
       }),
     onSuccess: () => invalidateAdmin(queryClient),
   })

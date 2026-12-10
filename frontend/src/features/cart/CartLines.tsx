@@ -58,6 +58,7 @@ export function CartLines({
               <Stepper
                 value={tiffin.quantity}
                 onChange={(q) => onTiffinQuantity(tiffin.key, q)}
+                min={1}
                 label={text}
                 decreaseLabel={t('builder.decrease')}
                 increaseLabel={t('builder.increase')}
@@ -95,6 +96,7 @@ export function CartLines({
               <Stepper
                 value={line.quantity}
                 onChange={(q) => onExtraQuantity(line.extraId, q)}
+                min={1}
                 label={name}
                 decreaseLabel={t('builder.decrease')}
                 increaseLabel={t('builder.increase')}

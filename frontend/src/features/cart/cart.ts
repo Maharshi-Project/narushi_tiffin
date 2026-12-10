@@ -108,7 +108,8 @@ export function estimateTotal(
 
 // --- Browser storage ---------------------------------------------------------------------------------------------
 
-const STORAGE_KEY = 'nt-cart-v1'
+// v2: tiffins became (sabji or dal + bread) [+ (dal + rice)]; carts saved under the old pair rule are dropped.
+const STORAGE_KEY = 'nt-cart-v2'
 const empty: Cart = { menus: {} }
 let current: Cart | null = null
 const listeners = new Set<() => void>()

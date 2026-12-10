@@ -2,6 +2,7 @@ package com.narushi.order;
 
 import com.narushi.billing.BillingService;
 import com.narushi.billing.BillingService.CancelOutcome;
+import com.narushi.catalogue.ItemKind;
 import com.narushi.common.ApiException;
 import com.narushi.common.BusinessClock;
 import com.narushi.common.Texts;
@@ -148,9 +149,10 @@ public class AdminOrderService {
     @Transactional(readOnly = true)
     ConfirmAllPreview confirmAllPreview(LocalDate date) {
         sweeper.sweepIfDue();
+        OrderableMenu menu = menu(date);
         List<CustomerOrder> placed =
-                orders.findByMenuIdAndStatusInOrderByPlacedAtAsc(menu(date).id(), Set.of(OrderStatus.PLACED));
-        return new ConfirmAllPreview(placed.stream().map(CustomerOrder::getId).toList(), summarise(placed));
+                orders.findByMenuIdAndStatusInOrderByPlacedAtAsc(menu.id(), Set.of(OrderStatus.PLACED));
+        return new ConfirmAllPreview(placed.stream().map(CustomerOrder::getId).toList(), summarise(placed, menu));
     }
 
     /**
@@ -275,7 +277,31 @@ public class AdminOrderService {
                     "ORDER_NOT_CANCELLABLE",
                     "This order is " + from.name().toLowerCase().replace('_', ' ') + " already.");
         }
-        OrderableMenu menu = menus.orderableById(order.getMenuId());
+        cancel(order, menus.orderableById(order.getMenuId()), adminId, reason);
+        return adminViews(List.of(order), true).getFirst();
+    }
+
+    /**
+     * Cancels the listed orders of one menu with the same reason, each exactly as a single admin cancellation. Only
+     * those still CONFIRMED on this menu are changed; the rest are ignored.
+     */
+    @Transactional
+    int cancelMany(LocalDate date, UUID adminId, List<UUID> orderIds, String reason) {
+        sweeper.sweepIfDue();
+        OrderableMenu menu = menu(date);
+        List<CustomerOrder> due = orders.findAllById(orderIds).stream()
+                .filter(o -> o.getMenuId().equals(menu.id()) && o.getStatus() == OrderStatus.CONFIRMED)
+                // Same lock order as deliverMany: one billing lock per customer, always taken in the same order.
+                .sorted(Comparator.comparing(CustomerOrder::getCustomerId).thenComparing(CustomerOrder::getOrderNumber))
+                .toList();
+        for (CustomerOrder order : due) {
+            cancel(order, menu, adminId, reason);
+        }
+        return due.size();
+    }
+
+    private void cancel(CustomerOrder order, OrderableMenu menu, UUID adminId, String reason) {
+        OrderStatus from = order.getStatus();
         Instant now = now();
         order.cancel(adminId, reason, now);
         closePendingRequest(order, adminId, "The order was cancelled", now);
@@ -308,7 +334,6 @@ public class AdminOrderService {
                 "Your order for " + Texts.day(menu.date()) + " was cancelled. Reason: " + order.getCancelReason()
                         + billNote,
                 link(order));
-        return adminViews(List.of(order), true).getFirst();
     }
 
     /** A pending change request is moot once the order is delivered or cancelled. */
@@ -441,8 +466,8 @@ public class AdminOrderService {
     @Transactional(readOnly = true)
     KitchenSummary kitchenSummary(LocalDate date) {
         sweeper.sweepIfDue();
-        return summarise(
-                orders.findByMenuIdAndStatusInOrderByPlacedAtAsc(menu(date).id(), OrderStatus.KITCHEN));
+        OrderableMenu menu = menu(date);
+        return summarise(orders.findByMenuIdAndStatusInOrderByPlacedAtAsc(menu.id(), OrderStatus.KITCHEN), menu);
     }
 
     /** Today's orders for the admin dashboard. */
@@ -483,7 +508,8 @@ public class AdminOrderService {
                 .orElse(new OrdersToday(0, 0, 0, BigDecimal.ZERO, false, pendingChanges));
     }
 
-    static KitchenSummary summarise(List<CustomerOrder> list) {
+    /** Counts per item; a base's kind (bread or rice) comes from the menu, since catalogue kinds never change. */
+    static KitchenSummary summarise(List<CustomerOrder> list, OrderableMenu menu) {
         int half = 0;
         int full = 0;
         BigDecimal value = BigDecimal.ZERO;
@@ -507,9 +533,10 @@ public class AdminOrderService {
                     Integer pieces = p.getBaseSetSize() == null ? null : p.getBaseSetSize() * q;
                     bases.merge(
                             p.getBaseMenuItemId(),
-                            new BaseCount(p.getBaseMenuItemId(), p.getBaseName(), q, pieces),
+                            new BaseCount(p.getBaseMenuItemId(), baseKind(menu, p), p.getBaseName(), q, pieces),
                             (a, b) -> new BaseCount(
                                     a.menuItemId(),
+                                    a.kind(),
                                     a.name(),
                                     a.pairs() + b.pairs(),
                                     a.pieces() == null && b.pieces() == null
@@ -540,6 +567,14 @@ public class AdminOrderService {
                 extras.values().stream()
                         .sorted(Comparator.comparingInt(ExtraCount::quantity).reversed())
                         .toList());
+    }
+
+    private static ItemKind baseKind(OrderableMenu menu, OrderTiffinPair pair) {
+        OrderableMenu.Item item = menu.items().get(pair.getBaseMenuItemId());
+        if (item != null) {
+            return item.kind();
+        }
+        return pair.getBaseSetSize() == null ? ItemKind.RICE : ItemKind.BREAD;
     }
 
     // --- Helpers -------------------------------------------------------------------------------------------------

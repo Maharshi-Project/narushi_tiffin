@@ -15,8 +15,8 @@ export const publicMenu: PublicMenu = {
     { id: 'gobi', kind: 'SABJI', name: 'Pata Gobi', description: null, soldOut: true },
   ],
   bases: [
-    { id: 'roti', name: 'Roti', description: null, setSize: 4, soldOut: false },
-    { id: 'rice', name: 'Rice', description: null, setSize: null, soldOut: false },
+    { id: 'roti', kind: 'BREAD', name: 'Roti', description: null, setSize: 4, soldOut: false },
+    { id: 'rice', kind: 'RICE', name: 'Rice', description: null, setSize: null, soldOut: false },
   ],
   extras: [{ id: 'jamun', name: 'Gulab Jamun', description: null, price: 15, soldOut: false }],
 }

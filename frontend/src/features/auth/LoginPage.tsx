@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
+import { Card } from '@/components/ui/Card'
 import { TextField } from '@/components/ui/TextField'
 import { ApiError } from '@/lib/api-client'
 import { normaliseMobile } from '@/lib/mobile'
@@ -38,38 +39,54 @@ export function LoginPage() {
 
   return (
     <section className="space-y-6">
-      <h1 className="page-title">{t('login.title')}</h1>
-      {failure && <Alert tone="error">{failure}</Alert>}
-      <form onSubmit={onSubmit} noValidate className="space-y-4">
-        <TextField
-          label={t('fields.mobile')}
-          type="tel"
-          inputMode="tel"
-          autoComplete="username"
-          error={errorText(formState.errors.mobile)}
-          {...register('mobile')}
-        />
-        <TextField
-          label={t('fields.password')}
-          type="password"
-          autoComplete="current-password"
-          error={errorText(formState.errors.password)}
-          {...register('password')}
-        />
-        <Button type="submit" width="full" busy={login.isPending}>
-          {t('login.submit')}
-        </Button>
-      </form>
-      <p>
-        {t('login.noAccount')}{' '}
-        <Link
-          to={`/signup${params.toString() ? `?${params}` : ''}`}
-          className="text-primary inline-flex min-h-11 items-center font-medium underline"
-        >
-          {t('login.signupLink')}
-        </Link>
-      </p>
-      <p className="text-muted text-sm">{t('login.forgot')}</p>
+      <div className="space-y-2 text-center">
+        <h1 className="page-title">{t('login.welcome')}</h1>
+        <p className="text-muted">{t('login.intro')}</p>
+      </div>
+      <Card className="space-y-4">
+        {failure && <Alert tone="error">{failure}</Alert>}
+        <form onSubmit={onSubmit} noValidate className="space-y-4">
+          <TextField
+            label={t('fields.mobile')}
+            type="tel"
+            inputMode="tel"
+            autoComplete="username"
+            error={errorText(formState.errors.mobile)}
+            {...register('mobile')}
+          />
+          <TextField
+            label={t('fields.password')}
+            type="password"
+            autoComplete="current-password"
+            error={errorText(formState.errors.password)}
+            {...register('password')}
+          />
+          <Button type="submit" width="full" busy={login.isPending}>
+            {t('login.submit')}
+          </Button>
+        </form>
+        <p className="text-muted text-sm">{t('login.forgot')}</p>
+      </Card>
+      <div className="text-center">
+        <p>
+          {t('login.noAccount')}{' '}
+          <Link
+            to={`/signup${params.toString() ? `?${params}` : ''}`}
+            className="text-primary inline-flex min-h-11 items-center font-medium underline"
+          >
+            {t('login.signupLink')}
+          </Link>
+        </p>
+        <p className="text-muted">
+          {t('login.justLooking')}{' '}
+          <Link
+            to="/menu"
+            className="text-primary inline-flex min-h-11 items-center font-medium underline"
+          >
+            {t('login.seeMenu')}
+          </Link>
+        </p>
+      </div>
     </section>
   )
 }

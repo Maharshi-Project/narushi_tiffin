@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Modal } from '@/components/ui/Modal'
 import { PageHeader } from '@/components/ui/PageHeader'
-import { TextField } from '@/components/ui/TextField'
+import { DateStepper } from '@/components/ui/DateStepper'
 import { apiErrorText } from '@/lib/api-error-text'
 import { addDays, businessToday, formatMoney } from '@/lib/format'
 import { useFinaliseWeek, useWeekBills } from './api'
@@ -88,35 +88,21 @@ export function AdminBillingPage() {
         intro={t('admin.billing.intro')}
         action={data && <FinaliseWeek weekStart={data.weekStart} ready={ready} />}
       />
-      <div className="mb-4 flex flex-wrap items-end gap-2">
-        <Button
-          variant="secondary"
-          aria-label={t('admin.billing.previousWeek')}
-          onClick={() => setWeek(addDays(data?.weekStart ?? week, -7))}
-        >
-          <ChevronLeft aria-hidden className="size-5" />
-        </Button>
-        <div className="min-w-48 flex-1">
-          <TextField
-            type="date"
-            label={t('admin.billing.week')}
-            value={data?.weekStart ?? week}
-            onChange={(e) => e.target.value && setWeek(e.target.value)}
-          />
-        </div>
-        <Button
-          variant="secondary"
-          aria-label={t('admin.billing.nextWeek')}
-          onClick={() => setWeek(addDays(data?.weekStart ?? week, 7))}
-        >
-          <ChevronRight aria-hidden className="size-5" />
-        </Button>
+      <div className="mb-4 max-w-md">
+        <DateStepper
+          label={t('admin.billing.week')}
+          value={data?.weekStart ?? week}
+          step={7}
+          onChange={setWeek}
+          display={(w) => weekText({ weekStart: w, weekEnd: addDays(w, 5) })}
+          previousLabel={t('admin.billing.previousWeek')}
+          nextLabel={t('admin.billing.nextWeek')}
+        />
       </div>
       {bills.isPending && <p className="text-muted">{t('loading')}</p>}
       {bills.isError && <Alert tone="error">{t('genericError')}</Alert>}
       {data && (
         <>
-          <h2 className="font-semiwide mb-1 text-xl font-bold">{weekText(data)}</h2>
           <p className="text-muted mb-4">
             {t('admin.billing.totals', {
               total: formatMoney(data.total),

@@ -28,7 +28,7 @@ import {
 
 const schema = z
   .object({
-    kind: z.enum(['SABJI', 'DAL', 'BASE', 'EXTRA']),
+    kind: z.enum(['SABJI', 'DAL', 'BREAD', 'RICE', 'EXTRA']),
     name: requiredText(80),
     description: z.string().trim().max(300),
     setSize: z
@@ -51,7 +51,7 @@ function toInput(values: Values, active: boolean): CatalogueInput {
     kind: values.kind,
     name: values.name,
     description: values.description || null,
-    setSize: values.kind === 'BASE' ? toNumberOrNull(values.setSize) : null,
+    setSize: values.kind === 'BREAD' ? toNumberOrNull(values.setSize) : null,
     price: values.kind === 'EXTRA' ? toNumberOrNull(values.price) : null,
     active,
   }
@@ -89,7 +89,7 @@ function ItemForm({ item, onDone }: { item?: CatalogueItem; onDone: () => void }
         {!item && (
           <div role="group" aria-label={t('admin.catalogue.kind')} className="space-y-1">
             <p className="font-medium">{t('admin.catalogue.kind')}</p>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
               {itemKinds.map((k) => (
                 <ChoiceButton key={k} selected={kind === k} onClick={() => setValue('kind', k)}>
                   {t(`admin.catalogue.kinds.${k}`)}
@@ -108,7 +108,7 @@ function ItemForm({ item, onDone }: { item?: CatalogueItem; onDone: () => void }
           error={errorText(formState.errors.description)}
           {...register('description')}
         />
-        {kind === 'BASE' && (
+        {kind === 'BREAD' && (
           <TextField
             label={t('admin.catalogue.setSize')}
             hint={t('admin.catalogue.setSizeHint')}

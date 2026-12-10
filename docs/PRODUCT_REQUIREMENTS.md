@@ -17,7 +17,7 @@ The business shares a daily lunch menu on WhatsApp and takes orders individually
 - Signs up with name, mobile number, password and first address; must be admin-approved to order.
 - Keeps cart and menu context through login.
 - Manages own addresses.
-- Builds tiffins pair by pair (Half = 1 pair, Full = 2 pairs) and adds extras.
+- Builds tiffins pair by pair (Half = sabji or dal + bread; Full = that Half + dal + rice) and adds extras.
 - Places orders for any published menu before its closing time; cancels unconfirmed orders; sends change requests for confirmed orders before the deadline.
 - Sees own order history and status, in-app notifications, weekly bills, balances and payments.
 - Views/downloads the business UPI QR and contacts the business on WhatsApp.
@@ -55,7 +55,7 @@ The business shares a daily lunch menu on WhatsApp and takes orders individually
 - After orders exist, items can only be switched unavailable; the app lists affected customers.
 
 ### 3.4 Ordering
-- Tiffin builder: each pair = one dish + one base; Half = 1 pair, Full = 2 pairs; default Full = sabji-roti + dal-rice.
+- Tiffin builder: each pair = one dish + one base; Half = 1 pair (sabji or dal + bread); Full = 2 pairs, the Half's pair then dal + rice. No other combinations; Full is offered only when the menu has an available dal and rice. A menu is publishable with at least one available sabji or dal and one bread.
 - An order: one menu, one address, tiffin lines (grouped by identical contents) and extras. Several orders per customer per menu allowed.
 - Checkout requires an approved customer and an address whose pincode is an active delivery area. No payment-method step (ADR 0005).
 - Server calculates tiffin prices (standard + location charge), extras and totals.

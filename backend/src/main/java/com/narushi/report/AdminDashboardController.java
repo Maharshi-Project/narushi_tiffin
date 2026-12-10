@@ -78,7 +78,7 @@ class AdminDashboardController {
                 menus.serviceDays(SERVICE_DAYS),
                 new CatalogueCounts(
                         items.get(ItemKind.SABJI) + items.get(ItemKind.DAL),
-                        items.get(ItemKind.BASE),
+                        items.get(ItemKind.BREAD) + items.get(ItemKind.RICE),
                         items.get(ItemKind.EXTRA)),
                 deliveryAreas.activeCount());
     }

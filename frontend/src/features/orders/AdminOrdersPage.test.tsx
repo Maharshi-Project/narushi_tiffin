@@ -40,9 +40,8 @@ describe('AdminOrdersPage', () => {
       '/admin/orders?date=2026-12-10',
     )
 
-    const card = (await screen.findByRole('heading', { name: '101226-001' })).closest(
-      'div',
-    )!.parentElement!
+    const card = await screen.findByRole('article', { name: 'Asha Patel' })
+    expect(within(card).getByText(/Order 101226-001/)).toBeVisible()
     expect(within(card).getByRole('link', { name: /98765 43210/ })).toHaveAttribute(
       'href',
       'tel:+919876543210',
@@ -75,7 +74,7 @@ describe('AdminOrdersPage', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Confirm all placed' }))
     const dialog = await screen.findByRole('dialog', { name: 'Confirm 1 placed order?' })
-    expect(within(dialog).getByText('= 8 pieces')).toBeInTheDocument()
+    expect(within(dialog).getByRole('row', { name: /Roti 8 pieces/ })).toBeInTheDocument()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Confirm all' }))
 
     expect(await screen.findByText('1 order confirmed.')).toBeInTheDocument()
@@ -127,5 +126,51 @@ describe('AdminOrdersPage', () => {
     expect(await screen.findByText('1 order marked delivered.')).toBeVisible()
     const call = fetchMock.mock.calls.find(([url]) => url === '/api/admin/menus/2026-12-10/deliver')
     expect(JSON.parse(String(call?.[1]?.body))).toEqual({ orderIds: ['o1'] })
+  })
+
+  it('offers Confirm all only for waiting orders and Cancel all for confirmed ones', async () => {
+    const confirmed = { ...adminOrder, order: { ...order, status: 'CONFIRMED' } }
+    const fetchMock = mockApi({
+      [list]: () => json([adminOrder]),
+      'GET /api/admin/orders?date=2026-12-10&status=CONFIRMED': () => json([confirmed]),
+      'POST /api/admin/menus/2026-12-10/cancel': () => json({ cancelled: 1 }),
+    })
+    renderRoutes(
+      [{ path: '/admin/orders', element: <AdminOrdersPage /> }],
+      '/admin/orders?date=2026-12-10',
+    )
+
+    expect(await screen.findByRole('button', { name: 'Confirm all placed' })).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmed' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel 1 confirmed' }))
+    expect(screen.queryByRole('button', { name: 'Confirm all placed' })).not.toBeInTheDocument()
+
+    const dialog = await screen.findByRole('dialog', { name: 'Cancel 1 confirmed order?' })
+    const go = within(dialog).getByRole('button', { name: 'Cancel orders' })
+    expect(go).toBeDisabled()
+    await userEvent.type(within(dialog).getByLabelText(/Reason/), 'Gas cylinder ran out')
+    await userEvent.click(go)
+
+    expect(await screen.findByText('1 order cancelled.')).toBeVisible()
+    const call = fetchMock.mock.calls.find(([url]) => url === '/api/admin/menus/2026-12-10/cancel')
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({
+      orderIds: ['o1'],
+      reason: 'Gas cylinder ran out',
+    })
+  })
+
+  it('steps through days with the date arrows', async () => {
+    mockApi({
+      [list]: () => json([]),
+      'GET /api/admin/orders?date=2026-12-11&status=PLACED%2CLATE_PLACED': () => json([]),
+    })
+    const router = renderRoutes(
+      [{ path: '/admin/orders', element: <AdminOrdersPage /> }],
+      '/admin/orders?date=2026-12-10',
+    )
+    expect(await screen.findByText('Thu, 10 Dec 2026')).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Next day' }))
+    expect(await screen.findByText('Fri, 11 Dec 2026')).toBeVisible()
+    expect(router.state.location.search).toContain('date=2026-12-11')
   })
 })

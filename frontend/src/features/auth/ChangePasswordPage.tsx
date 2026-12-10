@@ -25,7 +25,7 @@ export function ChangePasswordPage() {
     change.mutate(
       { currentPassword, newPassword },
       {
-        onSuccess: () => navigate(me?.role === 'ADMIN' ? '/admin' : '/account', { replace: true }),
+        onSuccess: () => navigate(me?.role === 'ADMIN' ? '/admin' : '/', { replace: true }),
         onError: (error) => applyServerFieldErrors(error, setError),
       },
     ),

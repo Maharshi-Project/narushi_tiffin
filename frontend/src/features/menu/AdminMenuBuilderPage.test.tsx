@@ -18,7 +18,7 @@ const catalogue = [
   },
   {
     id: 'c-roti',
-    kind: 'BASE',
+    kind: 'BREAD',
     name: 'Roti',
     description: null,
     setSize: 4,

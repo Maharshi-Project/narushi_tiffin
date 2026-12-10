@@ -45,7 +45,7 @@ class ChangeRequestTests extends OrderTestSupport {
     void anApprovedEditReplacesTheOrderAfterCheckingLimits() throws Exception {
         publishMenu(4, null, null, true);
         String id = confirmedOrder(1);
-        String bigger = draft(List.of(full(dal, rice, sabji, roti, 3)), List.of(extra(jamun, 1)));
+        String bigger = draft(List.of(full(dal, roti, dal, rice, 3)), List.of(extra(jamun, 1)));
         mvc.perform(postJson(
                         customer,
                         "/api/orders/{id}/change-requests",
@@ -66,7 +66,7 @@ class ChangeRequestTests extends OrderTestSupport {
         mvc.perform(getAs(customer, "/api/notifications"))
                 .andExpect(jsonPath("$.items[*].type").value(hasItem("CHANGE_REJECTED")));
 
-        String smaller = draft(List.of(full(dal, rice, sabji, roti, 1)), List.of());
+        String smaller = draft(List.of(full(sabji, roti, dal, rice, 1)), List.of());
         mvc.perform(postJson(
                         customer,
                         "/api/orders/{id}/change-requests",
@@ -77,6 +77,23 @@ class ChangeRequestTests extends OrderTestSupport {
                 .andExpect(jsonPath("$.order.status").value("CONFIRMED"))
                 .andExpect(jsonPath("$.order.tiffins[0].size").value("FULL"))
                 .andExpect(jsonPath("$.order.total").value(90.0));
+    }
+
+    @Test
+    void anEditRequestMustHoldValidTiffins() throws Exception {
+        String id = confirmedOrder(1);
+        // Pair order matters: a Full is sabji or dal + bread first, then dal + rice.
+        String swapped = draft(List.of(full(dal, rice, sabji, roti, 1)), List.of());
+        mvc.perform(postJson(
+                        customer,
+                        "/api/orders/{id}/change-requests",
+                        "{\"kind\":\"EDIT\",\"proposed\":%s}".formatted(swapped),
+                        id))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$['fields']['tiffins[0].pairs[0].baseId']")
+                        .value("Choose a bread from this day's menu"));
+        mvc.perform(getAs(customer, "/api/orders/{id}", id))
+                .andExpect(jsonPath("$.changeRequest").doesNotExist());
     }
 
     @Test

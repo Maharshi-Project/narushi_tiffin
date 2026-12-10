@@ -52,24 +52,88 @@ class PlaceOrderTests extends OrderTestSupport {
     }
 
     @Test
-    void aPairIsOneDishAndOneBaseFromThisMenu() throws Exception {
+    void aHalfIsASabjiOrDalWithABread() throws Exception {
+        place(customer, draft(List.of(half(sabji, roti, 1)), List.of()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.tiffins[0].size").value("HALF"));
+        place(customer, draft(List.of(half(dal, roti, 1)), List.of()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.tiffins[0].size").value("HALF"));
+
+        place(customer, draft(List.of(half(sabji, rice, 1)), List.of()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$['fields']['tiffins[0].pairs[0].baseId']")
+                        .value("Choose a bread from this day's menu"));
+        place(customer, draft(List.of(half(roti, rice, 1)), List.of()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$['fields']['tiffins[0].pairs[0].dishId']")
+                        .value("Choose a sabji or dal from this day's menu"));
+        place(customer, draft(List.of(half(sabji, dal, 1)), List.of()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$['fields']['tiffins[0].pairs[0].baseId']")
+                        .value("Choose a bread from this day's menu"));
+    }
+
+    @Test
+    void aFullIsAHalfPlusADalAndARice() throws Exception {
+        place(customer, draft(List.of(full(sabji, roti, dal, rice, 1)), List.of()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.tiffins[0].size").value("FULL"));
+        place(customer, draft(List.of(full(dal, roti, dal, rice, 1)), List.of()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.tiffins[0].size").value("FULL"));
+
+        // Two sabji + bread pairs are not a Full.
+        place(customer, draft(List.of(full(sabji, roti, sabji, roti, 1)), List.of()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$['fields']['tiffins[0].pairs[1].dishId']")
+                        .value("Choose a dal from this day's menu"));
+        place(customer, draft(List.of(full(sabji, roti, dal, roti, 1)), List.of()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$['fields']['tiffins[0].pairs[1].baseId']")
+                        .value("Choose a rice from this day's menu"));
+        // The dal + rice pair comes second.
+        place(customer, draft(List.of(full(dal, rice, sabji, roti, 1)), List.of()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$['fields']['tiffins[0].pairs[0].baseId']")
+                        .value("Choose a bread from this day's menu"));
+        // The second tiffin line is checked at its own index.
+        place(customer, draft(List.of(half(sabji, roti, 1), full(sabji, roti, sabji, rice, 1)), List.of()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$['fields']['tiffins[1].pairs[1].dishId']")
+                        .value("Choose a dal from this day's menu"));
+    }
+
+    @Test
+    void aTiffinHasOneOrTwoPairsAndAnOrderAtLeastOneTiffin() throws Exception {
         String threePairs =
                 "{\"pairs\":[{\"dishId\":\"%s\",\"baseId\":\"%s\"},{\"dishId\":\"%s\",\"baseId\":\"%s\"},{\"dishId\":\"%s\",\"baseId\":\"%s\"}],\"quantity\":1}"
                         .formatted(sabji, roti, dal, rice, sabji, rice);
         place(customer, draft(List.of(threePairs), List.of()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$['fields']['order.tiffins[0].pairs']").value("A tiffin has one or two pairs"));
-        place(customer, draft(List.of(half(roti, rice, 1)), List.of()))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$['fields']['tiffins[0].pairs[0].dishId']")
-                        .value("Choose a dish from this day's menu"));
-        place(customer, draft(List.of(half(sabji, dal, 1)), List.of()))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$['fields']['tiffins[0].pairs[0].baseId']")
-                        .value("Choose a base from this day's menu"));
-        place(customer, draft(List.of(), List.of(extra(jamun, 1))))
+        place(customer, draft(List.of(), List.of(extra(roti, 1))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$['fields']['order.tiffins']").value("Add at least one tiffin"));
+        place(customer, draft(List.of(half(sabji, roti, 1)), List.of(extra(roti, 1))))
+                .andExpect(status().isBadRequest())
+                .andExpect(
+                        jsonPath("$['fields']['extras[0].menuItemId']").value("Choose an extra from this day's menu"));
+    }
+
+    @Test
+    void aFullNeedsADalAndARiceOnTheMenu() throws Exception {
+        String noRice = """
+                {"lateOrdersEnabled":true,"items":[
+                  {"catalogueItemId":"%s","available":true},{"catalogueItemId":"%s","available":true},
+                  {"catalogueItemId":"%s","available":true},{"catalogueItemId":"%s","available":false},
+                  {"catalogueItemId":"%s","available":true}]}""".formatted(sabjiId, dalId, rotiId, riceId, jamunId);
+        mvc.perform(putJson(admin, "/api/admin/menus/{date}", noRice, day)).andExpect(status().isOk());
+        place(customer, draft(List.of(full(sabji, roti, dal, rice, 1)), List.of()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$['fields']['tiffins[0].pairs[1].baseId']")
+                        .value(org.hamcrest.Matchers.endsWith("is not available today")));
+        place(customer, draft(List.of(half(sabji, roti, 1)), List.of())).andExpect(status().isCreated());
     }
 
     @Test

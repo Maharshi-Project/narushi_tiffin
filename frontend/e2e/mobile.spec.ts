@@ -62,8 +62,8 @@ const kitchen = {
     { menuItemId: 'mug', name: 'Mug Dal', pairs: 13 },
   ],
   bases: [
-    { menuItemId: 'roti', name: 'Roti', pairs: 19, pieces: 76 },
-    { menuItemId: 'rice', name: 'Rice', pairs: 10, pieces: null },
+    { menuItemId: 'roti', kind: 'BREAD', name: 'Roti', pairs: 19, pieces: 76 },
+    { menuItemId: 'rice', kind: 'RICE', name: 'Jeera Rice', pairs: 10, pieces: null },
   ],
   extras: [{ menuItemId: 'jamun', name: 'Gulab Jamun', quantity: 6 }],
 }
@@ -106,8 +106,8 @@ const publicMenu = {
     { id: 'gobi', kind: 'SABJI', name: 'Pata Gobi', description: null, soldOut: true },
   ],
   bases: [
-    { id: 'roti', name: 'Roti', description: null, setSize: 4, soldOut: false },
-    { id: 'rice', name: 'Rice', description: null, setSize: null, soldOut: false },
+    { id: 'roti', kind: 'BREAD', name: 'Roti', description: null, setSize: 4, soldOut: false },
+    { id: 'rice', kind: 'RICE', name: 'Rice', description: null, setSize: null, soldOut: false },
   ],
   extras: [
     { id: 'jamun', name: 'Gulab Jamun', description: '2 pieces', price: 15, soldOut: false },
@@ -125,7 +125,7 @@ const catalogue = [
   },
   {
     id: 'c2',
-    kind: 'BASE',
+    kind: 'BREAD',
     name: 'Roti',
     description: 'Soft phulka',
     setSize: 4,
@@ -170,7 +170,7 @@ const adminMenu = {
     {
       id: 'm2',
       catalogueItemId: 'c2',
-      kind: 'BASE',
+      kind: 'BREAD',
       name: 'Roti',
       description: null,
       setSize: 4,
@@ -264,6 +264,7 @@ const qrPng = Buffer.from(
 )
 
 async function mockApi(page: Page, who: Who, withMenu = false) {
+  let signedOut = false
   await page.route('**/api/**', (route) => {
     const url = new URL(route.request().url())
     const json = (body: unknown, status = 200) => route.fulfill({ status, json: body })
@@ -271,8 +272,11 @@ async function mockApi(page: Page, who: Who, withMenu = false) {
       case '/api/health':
         return json({ status: 'UP', database: 'UP', businessTime: '2026-12-10T10:00:00+05:30' })
       case '/api/me':
-        if (who === 'guest') return json({ code: 'UNAUTHENTICATED' }, 401)
+        if (who === 'guest' || signedOut) return json({ code: 'UNAUTHENTICATED' }, 401)
         return json(who === 'admin' ? admin : customer)
+      case '/api/auth/logout':
+        signedOut = true
+        return route.fulfill({ status: 204 })
       case '/api/auth/refresh':
         return json({ code: 'SESSION_EXPIRED' }, 401)
       case '/api/me/addresses':
@@ -285,6 +289,30 @@ async function mockApi(page: Page, who: Who, withMenu = false) {
       case '/api/orders/o1':
         return json(order)
       case '/api/notifications':
+        if (who === 'admin')
+          return json({
+            unread: 1,
+            items: [
+              {
+                id: 'na1',
+                type: 'LATE_ORDER_PLACED',
+                title: 'Late order 101226-014',
+                body: 'Asha Patel ordered after the deadline for Thu, 10 Dec. Confirm or reject it.',
+                link: '/admin/orders?date=2026-12-10',
+                readAt: null,
+                createdAt: '2026-12-10T05:30:00Z',
+              },
+              {
+                id: 'na2',
+                type: 'CUSTOMER_SIGNED_UP',
+                title: 'New signup',
+                body: 'Ravi Shah (C0008) is waiting for approval.',
+                link: '/admin/customers',
+                readAt: '2026-12-09T12:00:00Z',
+                createdAt: '2026-12-09T11:00:00Z',
+              },
+            ],
+          })
         return json({
           unread: 1,
           items: [
@@ -459,7 +487,7 @@ async function mockApi(page: Page, who: Who, withMenu = false) {
         return json(
           url.searchParams.get('empty')
             ? []
-            : who === 'guest' && withMenu
+            : (who === 'guest' && withMenu) || who === 'customer'
               ? [{ date: menuDate, orderingState: 'OPEN', soldOut: false }]
               : [],
         )
@@ -543,12 +571,14 @@ async function mockApi(page: Page, who: Who, withMenu = false) {
 }
 
 const pages: { path: string; who: Who; heading: string }[] = [
-  { path: '/', who: 'guest', heading: 'Narushi Tiffin Service' },
+  { path: '/', who: 'guest', heading: 'Welcome back' },
+  { path: '/menu', who: 'guest', heading: 'Narushi Tiffin Service' },
   { path: `/menu/${menuDate}`, who: 'guest', heading: 'Thursday, 10 December' },
   { path: '/cart', who: 'guest', heading: 'Your cart' },
-  { path: '/login', who: 'guest', heading: 'Log in' },
+  { path: '/login', who: 'guest', heading: 'Welcome back' },
   { path: '/signup', who: 'guest', heading: 'Create your account' },
-  { path: '/', who: 'customer', heading: 'Narushi Tiffin Service' },
+  { path: '/', who: 'customer', heading: 'Hi Asha' },
+  { path: '/menu', who: 'customer', heading: 'Thursday, 10 December' },
   { path: '/account', who: 'customer', heading: 'My account' },
   { path: '/orders', who: 'customer', heading: 'My orders' },
   { path: '/orders/o1', who: 'customer', heading: 'Thursday, 10 December' },
@@ -573,7 +603,7 @@ const pages: { path: string; who: Who; heading: string }[] = [
   { path: '/admin/customers', who: 'admin', heading: 'Customers' },
   { path: '/admin/delivery-areas', who: 'admin', heading: 'Delivery areas' },
   { path: '/admin/settings', who: 'admin', heading: 'Settings' },
-  { path: '/admin/team', who: 'admin', heading: 'Add an admin' },
+  { path: '/admin/notifications', who: 'admin', heading: 'Notifications' },
   { path: '/admin/account', who: 'admin', heading: 'My account' },
   { path: '/no-such-page', who: 'guest', heading: 'Page not found' },
 ]
@@ -631,10 +661,13 @@ test.describe('whole app', () => {
     await mockApi(page, 'guest', true)
   })
 
-  test('home page shows the next menu and reaches the API', async ({ page }) => {
-    await page.goto('/')
+  test('the menu page shows the next menu, with no server status line and no quantity steppers', async ({
+    page,
+  }) => {
+    await page.goto('/menu')
     await expect(page.getByRole('heading', { name: 'Thursday, 10 December' })).toBeVisible()
-    await expect(page.getByText('Connected to server')).toBeVisible()
+    await expect(page.getByText('Connected to server')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^(More|Fewer)/ })).toHaveCount(0)
   })
 
   test('viewport supports safe areas and never blocks zoom', async ({ page }) => {
@@ -651,7 +684,7 @@ test.describe('whole app', () => {
       if (response.request().resourceType() === 'font') fonts.push((await response.body()).length)
     })
     await page.goto(`/menu/${menuDate}`)
-    await expect(page.getByText('from ₹60')).toBeVisible()
+    await expect(page.getByRole('button', { name: /Half tiffin\s*₹60/ })).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
     expect(fonts.length).toBeGreaterThan(0)
     expect(fonts.reduce((a, b) => a + b, 0)).toBeLessThan(80_000)
@@ -677,8 +710,8 @@ test.describe('whole app', () => {
     page,
   }) => {
     await page.goto(`/menu/${menuDate}`)
-    const dish = page.getByRole('group', { name: 'Pair 1: Dish' })
-    const base = page.getByRole('group', { name: 'Pair 1: Base' })
+    const dish = page.getByRole('group', { name: 'Sabji or dal' })
+    const base = page.getByRole('group', { name: 'Bread' })
     await dish.getByRole('button', { name: /^Sev Tomato/ }).click()
     await base.getByRole('button', { name: /^Roti/ }).click()
     await page.getByRole('button', { name: 'Add Half tiffin to cart' }).click()
@@ -688,6 +721,32 @@ test.describe('whole app', () => {
     await expect(page).toHaveURL(/\/login\?next=%2Fcart$/)
     await page.goto('/cart')
     await expect(page.getByText('Sev Tomato + Roti')).toBeVisible()
+  })
+
+  test('on a laptop the bell sits at the top right of the page, not in the side panel', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    for (const [who, start, target] of [
+      ['admin', '/admin', '/admin/notifications'],
+      ['customer', '/', '/notifications'],
+    ] as const) {
+      await page.unroute('**/api/**')
+      await mockApi(page, who)
+      await page.goto(start)
+      await expect(
+        page.locator('#side-panel').getByRole('link', { name: /^Notifications/ }),
+      ).toHaveCount(0)
+      const bell = page.getByRole('link', { name: /^Notifications/ })
+      await expect(bell).toBeVisible()
+      // Top right of the window.
+      const box = (await bell.boundingBox())!
+      expect(box.y).toBeLessThan(40)
+      expect(1280 - (box.x + box.width)).toBeLessThan(48)
+      await bell.click()
+      await expect(page).toHaveURL(new RegExp(`${target}$`))
+      await expect(page.getByRole('heading', { name: 'Notifications' })).toBeVisible()
+    }
   })
 
   test('the side panel opens as a drawer on phones with the account at the bottom', async ({
@@ -713,6 +772,39 @@ test.describe('whole app', () => {
     expect(panelBox.y + panelBox.height - (accountBox.y + accountBox.height)).toBeLessThan(24)
     await panel.getByRole('link', { name: 'Delivery areas' }).click()
     await expect(page.getByRole('heading', { name: 'Delivery areas', exact: true })).toBeVisible()
+  })
+
+  test('login and signup are centred pages without the side panel', async ({ page }) => {
+    for (const path of ['/login', '/signup']) {
+      await page.goto(path)
+      await expect(page.getByLabel('Mobile number')).toBeVisible()
+      await expect(page.locator('#side-panel')).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Open navigation' })).toHaveCount(0)
+      const box = (await page.locator('main').boundingBox())!
+      const width = page.viewportSize()!.width
+      expect(Math.abs(box.x - (width - box.x - box.width))).toBeLessThan(2)
+    }
+    await page.goto('/login')
+    await page.getByRole('link', { name: 'See the menu' }).click()
+    await expect(page.getByRole('heading', { name: 'Thursday, 10 December' })).toBeVisible()
+  })
+
+  test('guests browse the menu and cart without the side panel', async ({ page }) => {
+    for (const path of ['/menu', `/menu/${menuDate}`, '/cart']) {
+      await page.goto(path)
+      await expect(page.getByRole('link', { name: 'Log in' })).toBeVisible()
+      await expect(page.locator('#side-panel')).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Open navigation' })).toHaveCount(0)
+    }
+  })
+
+  test('logging out from My account lands on a plain login page', async ({ page }) => {
+    await page.unroute('**/api/**')
+    await mockApi(page, 'customer')
+    await page.goto('/account')
+    await page.getByRole('button', { name: 'Log out' }).click()
+    await expect(page).toHaveURL(/\/login$/)
+    await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
   })
 
   test('signed-out visitors are sent to login and come back afterwards', async ({ page }) => {

@@ -83,10 +83,12 @@ export function useLogout() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () => apiFetch('/api/auth/logout', { method: 'POST' }),
+    // A fresh page load on the login screen drops every cached query at once. Clearing the cache in place let the
+    // page guard of the current screen redirect first, leaving "?next=/account" for the next login.
     onSettled: () => {
       resetCart()
-      queryClient.setQueryData(meQueryKey, null)
-      queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' })
+      queryClient.clear()
+      window.location.replace('/login')
     },
   })
 }

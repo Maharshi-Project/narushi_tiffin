@@ -1,8 +1,12 @@
 import { type ReactNode, useEffect, useId, useRef } from 'react'
+import { createPortal } from 'react-dom'
 
 /**
  * A confirmation popup: focus moves into it, Escape and the backdrop close it. Content scrolls on short screens and
  * the actions stay reachable (UI_UX §7: confirm consequential actions).
+ *
+ * Rendered at the end of <body>, so a popup opened from inside a form never submits that form (a <button> without a
+ * type is a submit button).
  */
 export function Modal({
   title,
@@ -17,19 +21,25 @@ export function Modal({
 }) {
   const titleId = useId()
   const panel = useRef<HTMLDivElement>(null)
+  const close = useRef(onClose)
+  useEffect(() => {
+    close.current = onClose
+  })
 
+  // Runs once when the popup opens. Depending on onClose (a new function every render) moved focus back to the
+  // panel on each keystroke, so a reason field inside kept only its first letter.
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null
     panel.current?.focus()
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close.current()
     window.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('keydown', onKey)
       previous?.focus()
     }
-  }, [onClose])
+  }, [])
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6">
       <div aria-hidden className="bg-text/40 absolute inset-0" onClick={onClose} />
       <div
@@ -48,6 +58,7 @@ export function Modal({
           {actions}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

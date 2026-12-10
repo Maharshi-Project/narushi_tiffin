@@ -37,8 +37,8 @@ class MenuTests extends IntegrationTest {
         admin = createAdminAndLogin();
         sabji = item("{\"kind\":\"SABJI\",\"name\":\"%s\"}".formatted(unique("Sev Tomato")));
         dal = item("{\"kind\":\"DAL\",\"name\":\"%s\"}".formatted(unique("Mug Dal")));
-        roti = item("{\"kind\":\"BASE\",\"name\":\"%s\",\"setSize\":4}".formatted(unique("Roti")));
-        rice = item("{\"kind\":\"BASE\",\"name\":\"%s\"}".formatted(unique("Rice")));
+        roti = item("{\"kind\":\"BREAD\",\"name\":\"%s\",\"setSize\":4}".formatted(unique("Roti")));
+        rice = item("{\"kind\":\"RICE\",\"name\":\"%s\"}".formatted(unique("Rice")));
         extra = item("{\"kind\":\"EXTRA\",\"name\":\"%s\",\"price\":15}".formatted(unique("Gulab Jamun")));
     }
 
@@ -113,7 +113,7 @@ class MenuTests extends IntegrationTest {
                         {"lateOrdersEnabled":true,"items":[{"catalogueItemId":"%s","itemLimit":5,"available":true}]}""".formatted(roti), date))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$['fields']['items[0].itemLimit']")
-                        .value("Limits apply to dishes and extras, not bases"));
+                        .value("Limits apply to dishes and extras, not breads or rice"));
         mvc.perform(putJson(admin, "/api/admin/menus/{date}", """
                         {"lateOrdersEnabled":true,"items":[
                           {"catalogueItemId":"%s","available":true},{"catalogueItemId":"%s","available":true}]}""".formatted(dal, dal), date))
@@ -149,7 +149,7 @@ class MenuTests extends IntegrationTest {
     }
 
     @Test
-    void publishingNeedsADishAndABase() throws Exception {
+    void publishingNeedsASabjiOrDalAndABread() throws Exception {
         LocalDate date = futureDay(clock);
         mvc.perform(putJson(admin, "/api/admin/menus/{date}", """
                         {"lateOrdersEnabled":true,"items":[
@@ -157,7 +157,26 @@ class MenuTests extends IntegrationTest {
                 .andExpect(status().isOk());
         mvc.perform(postAs(admin, "/api/admin/menus/{date}/publish", date))
                 .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("MENU_INCOMPLETE"))
+                .andExpect(jsonPath("$.detail")
+                        .value("Add at least one available sabji or dal and one bread before publishing"));
+
+        // Rice alone cannot make a Half: every tiffin starts with a bread pair.
+        mvc.perform(putJson(admin, "/api/admin/menus/{date}", """
+                        {"lateOrdersEnabled":true,"items":[
+                          {"catalogueItemId":"%s","available":true},{"catalogueItemId":"%s","available":true},
+                          {"catalogueItemId":"%s","available":true}]}""".formatted(sabji, dal, rice), date))
+                .andExpect(status().isOk());
+        mvc.perform(postAs(admin, "/api/admin/menus/{date}/publish", date))
+                .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("MENU_INCOMPLETE"));
+
+        // A dal and a bread are enough (Half only until a rice is added).
+        mvc.perform(putJson(admin, "/api/admin/menus/{date}", """
+                        {"lateOrdersEnabled":true,"items":[
+                          {"catalogueItemId":"%s","available":true},{"catalogueItemId":"%s","available":true}]}""".formatted(dal, roti), date))
+                .andExpect(status().isOk());
+        mvc.perform(postAs(admin, "/api/admin/menus/{date}/publish", date)).andExpect(status().isOk());
     }
 
     @Test
@@ -180,7 +199,10 @@ class MenuTests extends IntegrationTest {
                 .andExpect(jsonPath("$.soldOut").value(false))
                 .andExpect(jsonPath("$.dishes.length()").value(2))
                 .andExpect(jsonPath("$.dishes[1].kind").value("DAL"))
+                .andExpect(jsonPath("$.bases[0].kind").value("BREAD"))
                 .andExpect(jsonPath("$.bases[0].setSize").value(4))
+                .andExpect(jsonPath("$.bases[1].kind").value("RICE"))
+                .andExpect(jsonPath("$.bases[1].setSize").isEmpty())
                 .andExpect(jsonPath("$.extras[0].price").value(15.0))
                 .andExpect(content().string(not(Matchers.containsString("imit"))))
                 .andExpect(content().string(not(Matchers.containsString("catalogueItemId"))))

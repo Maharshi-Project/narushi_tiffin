@@ -1,6 +1,9 @@
 package com.narushi.order;
 
-/** A Half tiffin is one pair, a Full tiffin two (BUSINESS_RULES §4). */
+/**
+ * A Half tiffin is one pair (sabji or dal + bread); a Full tiffin is that pair plus a dal + rice pair (BUSINESS_RULES
+ * §4).
+ */
 public enum TiffinSize {
     HALF,
     FULL;

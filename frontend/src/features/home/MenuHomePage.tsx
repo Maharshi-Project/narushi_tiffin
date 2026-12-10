@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Link, Navigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Card } from '@/components/ui/Card'
 import { ApprovalStatusCard } from '@/features/account/ApprovalStatusCard'
@@ -8,15 +8,13 @@ import { OutstandingBanner } from '@/features/billing/OutstandingBanner'
 import { useUpcomingMenus } from '@/features/menu/api'
 import { CartBar } from '@/features/menu/CartBar'
 import { MenuView } from '@/features/menu/MenuView'
-import { ApiStatus } from '@/features/system/ApiStatus'
 
-/** The menu is the primary screen: today's, or the next one still taking orders (UI_UX_AND_BRANDING §5). */
-export function HomePage() {
+/** /menu: today's menu, or the next one still taking orders. Public, so it works for guests (UI_UX_AND_BRANDING §5). */
+export function MenuHomePage() {
   const { t } = useTranslation()
   const { data: me, isPending } = useMe()
   const upcoming = useUpcomingMenus()
-
-  if (me?.role === 'ADMIN') return <Navigate to="/admin" replace />
+  const navigate = useNavigate()
 
   const days = upcoming.data ?? []
   const featured = days.find((d) => d.orderingState !== 'CLOSED') ?? days[0]
@@ -28,7 +26,7 @@ export function HomePage() {
       )}
       {me?.role === 'CUSTOMER' && <OutstandingBanner />}
       {featured ? (
-        <MenuView date={featured.date} days={days} />
+        <MenuView date={featured.date} onDateChange={(d) => navigate(`/menu/${d}`)} />
       ) : (
         <Card className="space-y-3">
           <h1 className="page-title">{t('appName')}</h1>
@@ -46,7 +44,6 @@ export function HomePage() {
           </Link>
         </div>
       )}
-      <ApiStatus />
       <CartBar />
     </section>
   )

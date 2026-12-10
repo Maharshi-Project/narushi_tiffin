@@ -1,8 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '@/lib/api-client'
 
-export type ItemKind = 'SABJI' | 'DAL' | 'BASE' | 'EXTRA'
-export const itemKinds: ItemKind[] = ['SABJI', 'DAL', 'BASE', 'EXTRA']
+export type ItemKind = 'SABJI' | 'DAL' | 'BREAD' | 'RICE' | 'EXTRA'
+export const itemKinds: ItemKind[] = ['SABJI', 'DAL', 'BREAD', 'RICE', 'EXTRA']
+
+/** Breads and rice fill the second half of a pair (GLOSSARY: Base). */
+export const isBase = (kind: ItemKind) => kind === 'BREAD' || kind === 'RICE'
 
 export type CatalogueItem = {
   id: string

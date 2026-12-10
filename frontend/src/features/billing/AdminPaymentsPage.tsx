@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ArrowLeft, ChevronRight, MessageCircle } from 'lucide-react'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 import { z } from 'zod'
@@ -9,6 +9,7 @@ import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { ChoiceButton } from '@/components/ui/ChoiceButton'
+import { DateStepper } from '@/components/ui/DateStepper'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { TextField } from '@/components/ui/TextField'
 import { apiErrorText } from '@/lib/api-error-text'
@@ -76,7 +77,7 @@ function RecordPaymentForm({ account }: { account: CustomerAccount }) {
     notes: z.string().trim().max(300),
   })
   type Values = z.infer<typeof schema>
-  const { register, handleSubmit, formState, setError, reset } = useForm<Values>({
+  const { register, handleSubmit, formState, setError, reset, control } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { amount: String(account.owed), paidOn: today, reference: '', notes: '' },
   })
@@ -115,12 +116,17 @@ function RecordPaymentForm({ account }: { account: CustomerAccount }) {
           ))}
         </div>
       </div>
-      <TextField
-        type="date"
-        max={today}
-        label={t('admin.payments.paidOn')}
-        error={errorText(formState.errors.paidOn)}
-        {...register('paidOn')}
+      <Controller
+        control={control}
+        name="paidOn"
+        render={({ field }) => (
+          <DateStepper
+            label={t('admin.payments.paidOn')}
+            value={field.value}
+            max={today}
+            onChange={field.onChange}
+          />
+        )}
       />
       <TextField
         label={t('admin.payments.reference')}

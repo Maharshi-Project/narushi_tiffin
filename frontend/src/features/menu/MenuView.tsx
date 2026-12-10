@@ -1,12 +1,14 @@
+import { Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
 import { Alert } from '@/components/ui/Alert'
 import { Badge } from '@/components/ui/Badge'
-import { Stepper } from '@/components/ui/Stepper'
-import { formatDayLong, formatDayShort, formatMoney, formatTime } from '@/lib/format'
+import { DateStepper } from '@/components/ui/DateStepper'
+import { Button } from '@/components/ui/Button'
+import { ApiError } from '@/lib/api-client'
+import { businessToday, formatDayLong, formatMoney, formatTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { addTiffin, setExtraQuantity, updateCart, useCart } from '../cart/cart'
-import { type PublicMenu, type PublicMenuSummary, usePublicMenu } from './api'
+import { type PublicMenu, usePublicMenu } from './api'
 import { TiffinBuilder } from './TiffinBuilder'
 
 const weekday = new Intl.DateTimeFormat('en-IN', { weekday: 'long', timeZone: 'UTC' })
@@ -112,13 +114,23 @@ function Extras({ menu, canOrder }: { menu: PublicMenu; canOrder: boolean }) {
                 <Badge tone="danger">{t('menu.soldOut')}</Badge>
               ) : (
                 canOrder && (
-                  <Stepper
-                    value={quantity}
-                    onChange={(q) => updateCart((c) => setExtraQuantity(c, menu.date, extra.id, q))}
-                    label={extra.name}
-                    decreaseLabel={`${t('builder.decrease')}: ${extra.name}`}
-                    increaseLabel={`${t('builder.increase')}: ${extra.name}`}
-                  />
+                  <div className="flex items-center gap-3">
+                    {quantity > 0 && (
+                      <span className="text-muted text-sm">
+                        {t('menu.inCart', { count: quantity })}
+                      </span>
+                    )}
+                    <Button
+                      variant="secondary"
+                      aria-label={t('menu.addExtra', { name: extra.name })}
+                      onClick={() =>
+                        updateCart((c) => setExtraQuantity(c, menu.date, extra.id, quantity + 1))
+                      }
+                    >
+                      <Plus aria-hidden className="size-4" />
+                      {t('menu.add')}
+                    </Button>
+                  </div>
                 )
               )}
             </li>
@@ -129,44 +141,55 @@ function Extras({ menu, canOrder }: { menu: PublicMenu; canOrder: boolean }) {
   )
 }
 
-function DateTabs({ days, current }: { days: PublicMenuSummary[]; current: string }) {
-  const { t } = useTranslation()
-  if (days.length < 2) return null
-  return (
-    <nav aria-label={t('menu.otherDays')} className="flex flex-wrap gap-2">
-      {days.map((day) => (
-        <Link
-          key={day.date}
-          to={`/menu/${day.date}`}
-          aria-current={day.date === current ? 'page' : undefined}
-          className={cn(
-            'inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold',
-            day.date === current
-              ? 'border-primary bg-primary text-surface'
-              : 'border-border bg-surface hover:border-primary/50',
-          )}
-        >
-          {formatDayShort(day.date)}
-        </Link>
-      ))}
-    </nav>
-  )
-}
-
 /** A published menu with the tiffin builder (BUSINESS_RULES §2: public, standard "from" prices, sold-out state). */
-export function MenuView({ date, days = [] }: { date: string; days?: PublicMenuSummary[] }) {
+export function MenuView({
+  date,
+  onDateChange,
+}: {
+  date: string
+  /** Shows a day stepper above the menu (UI_UX: every date field is a day stepper). */
+  onDateChange?: (date: string) => void
+}) {
   const { t } = useTranslation()
   const query = usePublicMenu(date)
+  const stepper = onDateChange && (
+    <div className="max-w-md">
+      <DateStepper
+        label={t('menu.day')}
+        value={date}
+        min={businessToday()}
+        onChange={onDateChange}
+      />
+    </div>
+  )
 
-  if (query.isPending) return <p className="text-muted">{t('loading')}</p>
-  if (query.isError) return <Alert tone="error">{t('menu.notFound')}</Alert>
+  if (query.isPending)
+    return (
+      <div className="space-y-5">
+        {stepper}
+        <p className="text-muted">{t('loading')}</p>
+      </div>
+    )
+  if (query.isError)
+    return (
+      <div className="space-y-5">
+        {stepper}
+        {query.error instanceof ApiError && query.error.status === 404 ? (
+          <p className="text-muted text-lg">
+            {t('menu.noMenuForDay', { day: formatDayLong(date) })}
+          </p>
+        ) : (
+          <Alert tone="error">{t('genericError')}</Alert>
+        )}
+      </div>
+    )
   const menu = query.data
   const canOrder = menu.orderingState !== 'CLOSED' && !menu.soldOut
 
   return (
     <div className="space-y-8">
       <div className="space-y-5">
-        <DateTabs days={days} current={date} />
+        {stepper}
         <DayHeader menu={menu} />
         <OrderingNotice menu={menu} />
       </div>

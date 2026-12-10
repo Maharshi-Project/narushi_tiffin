@@ -46,10 +46,11 @@ The frontend must not connect directly to PostgreSQL or use Supabase client APIs
 ## 4. Suggested frontend routes
 
 ```text
-/
+/                               # customer dashboard; admins → /admin; guests → /login
+├── /menu                       # Public: next open menu (guests: top bar only, no side panel)
 ├── /menu/:date                 # Public published menu + tiffin builder
-├── /login
-├── /signup
+├── /login                      # centred, no side panel
+├── /signup                     # centred, no side panel
 ├── /pending-approval
 ├── /change-password
 ├── /cart
@@ -60,23 +61,26 @@ The frontend must not connect directly to PostgreSQL or use Supabase client APIs
 ├── /orders/:orderId/change     # change request for a CONFIRMED order
 ├── /my-bills
 ├── /my-bills/:billId           # balance, payments, UPI QR download
-├── /notifications
+├── /notifications              # bell in the top bar; unread highlighted, tap opens the page it is about
 ├── /account                    # addresses (with labels), password
 └── /admin                      # dashboard: today's menu, approvals, menus this week, counts
     ├── /account                # the admin's own account (bottom of the side panel)
+    ├── /notifications          # admin bell: new signups, orders, late orders, cancellations, change requests
     ├── /catalogue
     ├── /menus
     ├── /menus/:date            # select catalogue items, limits, times
-    ├── /orders                 # by date/status/pincode/item; confirm (with price change), reject, confirm all
+    ├── /orders                 # by date/status/pincode/item; confirm (with price change), reject; confirm all (Waiting), deliver/cancel all (Confirmed)
     ├── /change-requests
-    ├── /kitchen
-    ├── /customers              # approval, block, password reset
+    ├── /kitchen                # tiffin tiles + one item/count table
+    ├── /customers              # search; approve/block one or many; password reset
     ├── /delivery-areas         # pincodes and location charges
     ├── /billing                # one week's bills; finalise ready bills
     ├── /billing/:billId        # one bill: finalise, adjustments, WhatsApp share
     ├── /payments               # customers who owe; record payment against customer
-    └── /settings               # standard prices, default times, UPI QR, WhatsApp
+    └── /settings               # one form, one Save: prices, times, WhatsApp, UPI; asks before leaving unsaved
 ```
+
+There is no Admins page in the MVP. The backend keeps `POST /api/admin/admins` (an admin can add another admin), but the UI does not link to it; the first admin comes from the bootstrap procedure.
 
 Both the customer and admin areas use a side panel: section links at the top, the account at the bottom; on phones it opens as a drawer from the top bar. Admin screens load as a separate code chunk.
 

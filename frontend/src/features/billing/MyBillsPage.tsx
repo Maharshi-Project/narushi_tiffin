@@ -26,7 +26,7 @@ export function MyBillsPage() {
       {bills.data?.bills.length === 0 && (
         <div className="space-y-3">
           <p className="text-muted">{t('bills.empty')}</p>
-          <Link to="/" className={buttonVariants({ variant: 'secondary' })}>
+          <Link to="/menu" className={buttonVariants({ variant: 'secondary' })}>
             {t('bills.browse')}
           </Link>
         </div>

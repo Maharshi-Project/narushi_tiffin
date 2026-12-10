@@ -45,9 +45,7 @@ describe('AdminCustomersPage', () => {
     })
     renderRoutes(routes, '/admin/customers')
 
-    const card = (await screen.findByRole('heading', { name: 'Asha Patel' })).closest(
-      'div',
-    )!.parentElement!
+    const card = await screen.findByRole('article', { name: 'Asha Patel' })
     expect(within(card).getByText('New pincode — add it before approving')).toBeInTheDocument()
     expect(within(card).getByRole('link', { name: /98765 43210/ })).toHaveAttribute(
       'href',
@@ -95,5 +93,67 @@ describe('AdminCustomersPage', () => {
     expect(whatsapp.getAttribute('href')).toMatch(
       /^https:\/\/wa\.me\/919876543210\?text=.*abcde-fghjk/,
     )
+  })
+
+  it('finds customers by search and approves the selected ones together', async () => {
+    const ravi = {
+      ...pending,
+      id: 'c2',
+      customerCode: 'C0008',
+      fullName: 'Ravi Shah',
+      mobile: '+919812345678',
+      defaultAddress: { ...pending.defaultAddress, pincodeServed: true },
+    }
+    const fetchMock = mockApi({
+      'GET /api/admin/customers?status=PENDING': () => json([pending, ravi]),
+      'POST /api/admin/customers/approve': () => json({ approved: 1 }),
+    })
+    renderRoutes(routes, '/admin/customers')
+
+    expect(await screen.findByRole('button', { name: 'Approve all 2' })).toBeVisible()
+    await userEvent.type(screen.getByLabelText('Search by name, code, mobile or pincode'), 'ravi')
+    expect(screen.queryByRole('article', { name: 'Asha Patel' })).not.toBeInTheDocument()
+    await userEvent.clear(screen.getByLabelText('Search by name, code, mobile or pincode'))
+
+    expect(screen.queryByRole('checkbox', { name: 'Select all shown' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select Asha Patel' }))
+    expect(screen.getByRole('checkbox', { name: 'Select all shown' })).not.toBeChecked()
+    await userEvent.click(screen.getByRole('button', { name: 'Approve selected (1)' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Approve 1 customer?' })
+    expect(
+      within(dialog).getByText('1 of them has a pincode you do not deliver to yet.'),
+    ).toBeVisible()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Approve' }))
+
+    expect(await screen.findByText('1 customer approved.')).toBeVisible()
+    const call = fetchMock.mock.calls.find(([url]) => url === '/api/admin/customers/approve')
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({ customerIds: ['c1'] })
+  })
+
+  it('blocks several approved customers with one note', async () => {
+    const approved = { ...pending, approvalStatus: 'APPROVED' }
+    const fetchMock = mockApi({
+      'GET /api/admin/customers?status=PENDING': () => json([]),
+      'GET /api/admin/customers?status=APPROVED': () => json([approved]),
+      'POST /api/admin/customers/block': () => json({ blocked: 1 }),
+    })
+    renderRoutes(routes, '/admin/customers')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Approved' }))
+    expect(screen.queryByRole('button', { name: /Block selected/ })).not.toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Select Asha Patel' }))
+    expect(screen.getByRole('checkbox', { name: 'Select all shown' })).toBeChecked()
+    await userEvent.click(screen.getByRole('button', { name: 'Block selected (1)' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Block 1 customer?' })
+    await userEvent.type(within(dialog).getByLabelText(/Reason/), 'Unpaid bills')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Block' }))
+
+    await vi.waitFor(() => {
+      const call = fetchMock.mock.calls.find(([url]) => url === '/api/admin/customers/block')
+      expect(JSON.parse(String(call?.[1]?.body))).toEqual({
+        customerIds: ['c1'],
+        note: 'Unpaid bills',
+      })
+    })
   })
 })

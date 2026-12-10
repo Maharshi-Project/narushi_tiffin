@@ -3,8 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { reloadCartForTests, resetCart, useCart } from '@/features/cart/cart'
 import { publicMenu } from '@/test/fixtures'
-import { clearCookies, json, mockApi } from '@/test/mock-api'
+import { clearCookies, json, mockApi, problem } from '@/test/mock-api'
 import { renderRoutes } from '@/test/render'
+import { MenuPage } from './MenuPage'
 import { MenuView } from './MenuView'
 
 function CartProbe() {
@@ -33,7 +34,7 @@ describe('MenuView', () => {
     clearCookies()
   })
 
-  it('shows guests the standard From prices, the deadline and sold-out dishes', async () => {
+  it('shows guests the Half and Full prices, the deadline and sold-out dishes', async () => {
     mockApi({ 'GET /api/public/menus/2026-12-10': () => json(publicMenu) })
     renderRoutes(routes, '/menu/2026-12-10')
 
@@ -41,45 +42,63 @@ describe('MenuView', () => {
       await screen.findByRole('heading', { name: 'Thursday, 10 December' }),
     ).toBeInTheDocument()
     expect(screen.getByText(/Order by 10:30/i)).toBeInTheDocument()
-    expect(screen.getByText('from ₹60')).toBeInTheDocument()
-    expect(screen.getByText('from ₹80')).toBeInTheDocument()
-    const dishGroup = screen.getByRole('group', { name: 'Pair 1: Dish' })
-    expect(within(dishGroup).getByRole('button', { name: /Pata Gobi/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /Half tiffin\s*₹60/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Full tiffin\s*₹80/ })).toBeInTheDocument()
+    const main = screen.getByRole('group', { name: 'Sabji or dal' })
+    expect(within(main).getByRole('button', { name: /Pata Gobi/ })).toBeDisabled()
+    // Category names match the catalogue.
+    expect(within(main).getByText('Sabji')).toBeVisible()
+    expect(within(main).getByText('Dal')).toBeVisible()
+    expect(screen.getByRole('group', { name: 'Bread' })).toBeVisible()
+    expect(screen.queryByRole('group', { name: 'Rice' })).not.toBeInTheDocument()
   })
 
-  it('builds a Full tiffin pair by pair and never offers a third pair', async () => {
+  it('builds a Half from a sabji or dal with a bread; tapping a picked item clears it', async () => {
     mockApi({ 'GET /api/public/menus/2026-12-10': () => json(publicMenu) })
     renderRoutes(routes, '/menu/2026-12-10')
 
     const addHalf = await screen.findByRole('button', { name: 'Add Half tiffin to cart' })
-    expect(addHalf).toBeDisabled()
+    const main = screen.getByRole('group', { name: 'Sabji or dal' })
+    const sev = within(main).getByRole('button', { name: 'Sev Tomato' })
+    await userEvent.click(sev)
+    expect(sev).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(sev)
+    expect(sev).toHaveAttribute('aria-pressed', 'false')
+
+    await userEvent.click(within(main).getByRole('button', { name: 'Mug Dal' }))
     await userEvent.click(
-      within(screen.getByRole('group', { name: 'Pair 1: Dish' })).getByRole('button', {
+      within(screen.getByRole('group', { name: 'Bread' })).getByRole('button', { name: /^Roti/ }),
+    )
+    await userEvent.click(addHalf)
+
+    expect(cart().menus['2026-12-10'].tiffins).toEqual([
+      { key: 'mug+roti', pairs: [{ dishId: 'mug', baseId: 'roti' }], quantity: 1 },
+    ])
+  })
+
+  it('builds a Full as the Half plus a dal and a rice', async () => {
+    mockApi({ 'GET /api/public/menus/2026-12-10': () => json(publicMenu) })
+    renderRoutes(routes, '/menu/2026-12-10')
+
+    await userEvent.click(await screen.findByRole('button', { name: /Full tiffin/ }))
+    await userEvent.click(
+      within(screen.getByRole('group', { name: 'Sabji or dal' })).getByRole('button', {
         name: 'Sev Tomato',
       }),
     )
     await userEvent.click(
-      within(screen.getByRole('group', { name: 'Pair 1: Base' })).getByRole('button', {
-        name: /^Roti/,
-      }),
+      within(screen.getByRole('group', { name: 'Bread' })).getByRole('button', { name: /^Roti/ }),
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Add a second pair to make it Full' }))
-    expect(
-      screen.queryByRole('button', { name: 'Add a second pair to make it Full' }),
-    ).not.toBeInTheDocument()
-
+    const addFull = screen.getByRole('button', { name: 'Add Full tiffin to cart' })
+    expect(addFull).toBeDisabled()
     await userEvent.click(
-      within(screen.getByRole('group', { name: 'Pair 2: Dish' })).getByRole('button', {
-        name: 'Mug Dal',
-      }),
+      within(screen.getByRole('group', { name: 'Dal' })).getByRole('button', { name: 'Mug Dal' }),
     )
     await userEvent.click(
-      within(screen.getByRole('group', { name: 'Pair 2: Base' })).getByRole('button', {
-        name: /^Rice/,
-      }),
+      within(screen.getByRole('group', { name: 'Rice' })).getByRole('button', { name: /^Rice/ }),
     )
-    await userEvent.click(screen.getByRole('button', { name: 'More' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Add Full tiffin to cart' }))
+    expect(screen.queryByRole('button', { name: 'More' })).not.toBeInTheDocument()
+    await userEvent.click(addFull)
 
     expect(await screen.findByText('Added to your cart.')).toBeInTheDocument()
     expect(cart().menus['2026-12-10'].tiffins).toEqual([
@@ -89,16 +108,30 @@ describe('MenuView', () => {
           { dishId: 'sev', baseId: 'roti' },
           { dishId: 'mug', baseId: 'rice' },
         ],
-        quantity: 2,
+        quantity: 1,
       },
     ])
+  })
+
+  it('offers only Half when the menu has no dal or no rice', async () => {
+    mockApi({
+      'GET /api/public/menus/2026-12-10': () =>
+        json({ ...publicMenu, bases: publicMenu.bases.filter((b) => b.kind === 'BREAD') }),
+    })
+    renderRoutes(routes, '/menu/2026-12-10')
+    expect(await screen.findByRole('button', { name: /Full tiffin/ })).toBeDisabled()
+    expect(screen.getByText('Not today: needs dal and rice on the menu')).toBeVisible()
   })
 
   it('adds extras and hides ordering once the menu is closed', async () => {
     mockApi({ 'GET /api/public/menus/2026-12-10': () => json(publicMenu) })
     renderRoutes(routes, '/menu/2026-12-10')
-    await userEvent.click(await screen.findByRole('button', { name: 'More: Gulab Jamun' }))
-    expect(cart().menus['2026-12-10'].extras).toEqual([{ extraId: 'jamun', quantity: 1 }])
+    const add = await screen.findByRole('button', { name: 'Add Gulab Jamun' })
+    await userEvent.click(add)
+    await userEvent.click(add)
+    expect(cart().menus['2026-12-10'].extras).toEqual([{ extraId: 'jamun', quantity: 2 }])
+    expect(screen.getByText('2 in cart')).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Fewer/ })).not.toBeInTheDocument()
   })
 
   it('tells customers when ordering is closed and offers no builder', async () => {
@@ -117,5 +150,23 @@ describe('MenuView', () => {
     expect(
       await screen.findByText("Sorry! Today's tiffins are sold out. Thank you for your support!"),
     ).toBeInTheDocument()
+  })
+
+  it('moves between days with the day stepper and says when a day has no menu', async () => {
+    mockApi({
+      'GET /api/public/menus/2026-12-10': () => json(publicMenu),
+      'GET /api/public/menus/2026-12-11': () => problem(404, 'NOT_FOUND'),
+    })
+    const router = renderRoutes(
+      [{ path: '/menu/:date', element: <MenuPage /> }],
+      '/menu/2026-12-10',
+    )
+    await screen.findByRole('heading', { name: 'Thursday, 10 December' })
+    await userEvent.click(screen.getByRole('button', { name: 'Next day' }))
+
+    expect(router.state.location.pathname).toBe('/menu/2026-12-11')
+    expect(
+      await screen.findByText('No menu for Friday, 11 December yet. Try another day.'),
+    ).toBeVisible()
   })
 })

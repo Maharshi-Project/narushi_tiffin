@@ -15,7 +15,8 @@ export type PanelLink = {
 
 /**
  * App frame with a side panel: links at the top, the account at the bottom (like a chat app). On phones the panel is
- * a drawer opened from the top bar; from tablet width up it is always visible.
+ * a drawer opened from the top bar; from tablet width up it is always visible, and the top bar's icons (the bell)
+ * move to the top right of the page.
  */
 export function SidePanelLayout({
   title,
@@ -24,6 +25,7 @@ export function SidePanelLayout({
   links,
   footer,
   topBarExtra,
+  desktopExtra = topBarExtra,
   wide = false,
 }: {
   title: string
@@ -32,7 +34,10 @@ export function SidePanelLayout({
   homeTo: string
   links: PanelLink[]
   footer: ReactNode
+  /** Icons in the phone top bar (the bell, the cart). */
   topBarExtra?: ReactNode
+  /** Icons at the top right of the page on tablets and laptops, where the phone top bar is hidden. */
+  desktopExtra?: ReactNode
   wide?: boolean
 }) {
   const { t } = useTranslation()
@@ -139,11 +144,18 @@ export function SidePanelLayout({
         </div>
       </aside>
 
-      <main className="min-w-0 flex-1 px-4 py-6 md:px-8">
-        <div className={cn('mx-auto', wide ? 'max-w-4xl' : 'max-w-screen-sm')}>
-          <Outlet />
-        </div>
-      </main>
+      <div className="min-w-0 flex-1">
+        {desktopExtra && (
+          <div className="bg-background/95 sticky top-0 z-20 hidden justify-end gap-1 px-6 pt-3 backdrop-blur md:flex">
+            {desktopExtra}
+          </div>
+        )}
+        <main className="px-4 py-6 md:px-8">
+          <div className={cn('mx-auto', wide ? 'max-w-4xl' : 'max-w-screen-sm')}>
+            <Outlet />
+          </div>
+        </main>
+      </div>
     </div>
   )
 }

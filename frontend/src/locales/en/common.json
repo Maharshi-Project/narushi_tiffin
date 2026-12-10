@@ -7,19 +7,12 @@
     "title": "Page not found",
     "backHome": "Back to home"
   },
-  "apiStatus": {
-    "checking": "Checking connection…",
-    "up": "Connected to server",
-    "degraded": "Server is up, but the database is unavailable",
-    "down": "Cannot reach the server"
-  },
   "nav": {
     "login": "Log in",
     "account": "Account",
     "admin": "Admin",
     "logout": "Log out",
     "customers": "Customers",
-    "team": "Admins",
     "myAccount": "My account",
     "menu": "Menu",
     "cart": "Cart",
@@ -39,13 +32,24 @@
     "changeRequests": "Change requests",
     "myBills": "My bills",
     "billing": "Bills",
-    "payments": "Payments"
+    "payments": "Payments",
+    "home": "Home"
   },
   "home": {
     "welcome": "Fresh lunch tiffins from our home kitchen, delivered to your door.",
     "noMenu": "No menu is published yet. Please check back soon.",
     "getStarted": "Create an account",
-    "haveAccount": "I already have an account"
+    "haveAccount": "I already have an account",
+    "hi": "Hi {{name}}",
+    "todayMenu": "Today's menu",
+    "menuFor": "Menu for {{date}}",
+    "extras": "Extras: {{names}}",
+    "order": "Order now",
+    "seeMenu": "See the menu",
+    "yourOrders": "Your orders",
+    "allOrders": "All orders",
+    "noUpcoming": "Nothing ordered for today or the coming days.",
+    "thisWeekBill": "This week's bill"
   },
   "fields": {
     "fullName": "Full name",
@@ -85,7 +89,11 @@
     "invalid": "Mobile number or password is wrong.",
     "noAccount": "New here?",
     "signupLink": "Create an account",
-    "forgot": "Forgot your password? Message us on WhatsApp and we will send you a temporary one."
+    "forgot": "Forgot your password? Message us on WhatsApp and we will send you a temporary one.",
+    "welcome": "Welcome back",
+    "intro": "Log in with your mobile number to order and see your bills.",
+    "justLooking": "Just looking?",
+    "seeMenu": "See the menu"
   },
   "signup": {
     "title": "Create your account",
@@ -94,7 +102,8 @@
     "submit": "Create account",
     "mobileTaken": "This mobile number already has an account.",
     "loginInstead": "Log in instead",
-    "haveAccount": "Already have an account?"
+    "haveAccount": "Already have an account?",
+    "loginLink": "Log in"
   },
   "approval": {
     "PENDING": "Waiting for approval",
@@ -130,7 +139,6 @@
   },
   "admin": {
     "customersTitle": "Customers",
-    "teamTitle": "Admins",
     "empty": "No customers here.",
     "signedUp": "Signed up {{date}}",
     "pincodeServed": "Pincode served",
@@ -152,10 +160,6 @@
     "copy": "Copy",
     "copied": "Copied",
     "whatsappMessage": "Narushi Tiffin: your temporary password is {{password}} . Log in with your mobile number and choose a new password.",
-    "addAdmin": "Add an admin",
-    "addAdminIntro": "Admins have full access. They get a temporary password and must change it at first login.",
-    "addAdminSubmit": "Add admin",
-    "adminAdded": "{{name}} is now an admin.",
     "dashboard": {
       "title": "Dashboard",
       "today": "Today, {{date}}",
@@ -172,7 +176,7 @@
       "blocked": "Blocked customers",
       "areas": "Delivery areas",
       "dishes": "Dishes",
-      "bases": "Bases",
+      "bases": "Breads and rice",
       "extras": "Extras",
       "ordersToday": "Today's orders",
       "unconfirmed_one": "{{count}} unconfirmed order",
@@ -200,7 +204,7 @@
     },
     "catalogue": {
       "title": "Catalogue",
-      "intro": "Every dish, base and extra you cook. Menus are built from these.",
+      "intro": "Every dish, bread, rice and extra you cook. Menus are built from these.",
       "add": "Add item",
       "all": "All",
       "search": "Search the catalogue",
@@ -217,14 +221,15 @@
       "name": "Name",
       "description": "Description (optional)",
       "setSize": "Pieces per pair (optional)",
-      "setSizeHint": "For roti or puri. Leave empty for rice.",
+      "setSizeHint": "How many come in one pair, e.g. 4 rotis or 5 puris.",
       "price": "Price (₹)",
       "empty": "No items match.",
       "pieces": "{{count}} per pair",
       "kinds": {
         "SABJI": "Sabji",
         "DAL": "Dal",
-        "BASE": "Base",
+        "BREAD": "Bread",
+        "RICE": "Rice",
         "EXTRA": "Extra"
       }
     },
@@ -249,7 +254,7 @@
     },
     "settings": {
       "title": "Settings",
-      "intro": "Defaults for new menus and prices.",
+      "intro": "Defaults for new menus, prices and how customers pay.",
       "times": "Default order times",
       "deadline": "Deadline",
       "closing": "Closing time",
@@ -260,10 +265,8 @@
       "confirmedBy": "Orders confirmed by",
       "confirmedByHint": "Shown after checkout, e.g. 11:00",
       "whatsapp": "Business WhatsApp number",
-      "save": "Save settings",
-      "saved": "Settings saved.",
-      "team": "Admins",
-      "teamLink": "Manage admins",
+      "save": "Save changes",
+      "saved": "Changes saved.",
       "upi": {
         "title": "UPI payments",
         "intro": "Customers see this QR and UPI ID on their bills.",
@@ -277,8 +280,6 @@
         "replace": "Replace QR image",
         "qrHint": "The original image from your bank or UPI app. PNG, JPEG or WebP, up to 2 MB.",
         "noQr": "No QR uploaded yet.",
-        "save": "Save UPI details",
-        "saved": "UPI details saved.",
         "uploaded": "QR image uploaded.",
         "qrAlt": "Your UPI QR code"
       }
@@ -402,7 +403,22 @@
       "keep": "Keep order",
       "whatsappCancel": "Narushi Tiffin: your order {{number}} for {{date}} is cancelled. {{reason}}",
       "seeBill": "See bill",
-      "cancelBilled": "This order is on a bill. Cancelling takes it off a running bill, or adds a credit to a final one."
+      "cancelBilled": "This order is on a bill. Cancelling takes it off a running bill, or adds a credit to a final one.",
+      "deliverTo": "Deliver to",
+      "items": "Order",
+      "orderNumber": "Order {{number}}",
+      "call": "Call",
+      "customerNote": "Note from the customer",
+      "cancelAll_one": "Cancel {{count}} confirmed",
+      "cancelAll_other": "Cancel all {{count}} confirmed",
+      "cancelAllTitle_one": "Cancel {{count}} confirmed order?",
+      "cancelAllTitle_other": "Cancel {{count}} confirmed orders?",
+      "cancelAllBody": "Each customer sees the reason in the app. Orders already on a bill leave it, or get a credit on a final bill.",
+      "cancelAllDo": "Cancel orders",
+      "cancelledCount_one": "{{count}} order cancelled.",
+      "cancelledCount_other": "{{count}} orders cancelled.",
+      "previousDay": "Previous day",
+      "nextDay": "Next day"
     },
     "kitchen": {
       "title": "Kitchen",
@@ -410,12 +426,16 @@
       "tiffins": "Tiffins",
       "half": "Half",
       "full": "Full",
-      "dishes": "Dishes (pairs)",
-      "bases": "Bases (pairs)",
-      "pieces": "{{count}} pieces",
-      "extras": "Extras",
+      "pieces": "pieces",
       "empty": "Nothing confirmed for this day yet.",
-      "value": "Order value"
+      "toCook": "To cook",
+      "made_one": "to make",
+      "made_other": "to make",
+      "halfTiffins": "Half tiffins",
+      "fullTiffins": "Full tiffins",
+      "allTiffins": "Tiffins in total",
+      "item": "Item",
+      "count": "Count"
     },
     "changeRequests": {
       "title": "Change requests",
@@ -492,6 +512,34 @@
       "bills": "Bills",
       "back": "Customers who owe",
       "tooMuch": "That is more than they owe."
+    },
+    "search": "Search by name, code, mobile or pincode",
+    "noMatch": "No customers match.",
+    "select": "Select {{name}}",
+    "selectAll": "Select all shown",
+    "selected_one": "{{count}} selected",
+    "selected_other": "{{count}} selected",
+    "approveAll_one": "Approve {{count}}",
+    "approveAll_other": "Approve all {{count}}",
+    "approveSelected": "Approve selected ({{count}})",
+    "blockSelected": "Block selected ({{count}})",
+    "approveTitle_one": "Approve {{count}} customer?",
+    "approveTitle_other": "Approve {{count}} customers?",
+    "approveBody": "They can order as soon as they are approved.",
+    "newPincodes_one": "{{count}} of them has a pincode you do not deliver to yet.",
+    "newPincodes_other": "{{count}} of them have a pincode you do not deliver to yet.",
+    "blockTitle_one": "Block {{count}} customer?",
+    "blockTitle_other": "Block {{count}} customers?",
+    "blockBody": "They cannot order until you unblock them. Orders they already placed stand.",
+    "approvedCount_one": "{{count}} customer approved.",
+    "approvedCount_other": "{{count}} customers approved.",
+    "blockedCount_one": "{{count}} customer blocked.",
+    "blockedCount_other": "{{count}} customers blocked.",
+    "statusFilter": {
+      "PENDING": "Waiting",
+      "APPROVED": "Approved",
+      "REJECTED": "Not approved",
+      "BLOCKED": "Blocked"
     }
   },
   "addressLabels": {
@@ -506,43 +554,39 @@
     "soldOutAll": "Sorry! Today's tiffins are sold out. Thank you for your support!",
     "soldOut": "Sold out",
     "half": "Half tiffin",
-    "halfHint": "1 pair",
     "full": "Full tiffin",
-    "fullHint": "2 pairs",
-    "from": "From {{price}}",
     "priceNote": "Some areas have a small extra charge per tiffin. You will see your exact price at checkout.",
-    "dishes": "Dishes",
-    "bases": "Bases",
     "extras": "Extras",
-    "pieces_one": "{{count}} piece per pair",
-    "pieces_other": "{{count}} pieces per pair",
-    "notFound": "This menu is not available.",
-    "otherDays": "Other days",
+    "pieces_one": "{{count}} piece",
+    "pieces_other": "{{count}} pieces",
     "backToMenu": "Back to the menu",
     "onToday": "On the menu",
-    "orderBy": "Order by {{time}}"
+    "orderBy": "Order by {{time}}",
+    "day": "Day",
+    "noMenuForDay": "No menu for {{day}} yet. Try another day.",
+    "add": "Add",
+    "addExtra": "Add {{name}}",
+    "inCart_one": "{{count}} in cart",
+    "inCart_other": "{{count}} in cart"
   },
   "builder": {
     "title": "Build your tiffin",
-    "pairRule": "Each pair is one dish with one base. One pair is a Half tiffin, two pairs a Full.",
-    "pair": "Pair {{n}}",
-    "chooseDish": "Dish",
-    "chooseBase": "Base",
-    "addSecond": "Add a second pair to make it Full",
-    "removeSecond": "Remove pair 2",
     "addHalf": "Add Half tiffin to cart",
     "addFull": "Add Full tiffin to cart",
     "added": "Added to your cart.",
-    "quantity": "Quantity",
     "decrease": "Fewer",
     "increase": "More",
-    "pickBoth": "Pick a dish and a base for each pair.",
-    "emptyPair": "Pick a dish and a base",
-    "editPair": "Change pair {{n}}",
-    "pieces": "{{count}} pcs",
     "half": "Half tiffin",
     "full": "Full tiffin",
-    "priceFrom": "from {{price}}"
+    "size": "Tiffin size",
+    "halfContents": "Sabji or dal with bread",
+    "fullContents": "Half tiffin + dal and rice",
+    "fullUnavailable": "Not today: needs dal and rice on the menu",
+    "sabjiOrDal": "Sabji or dal",
+    "pickHalf": "Pick a sabji or dal and a bread.",
+    "pickFull": "Pick a sabji or dal, a bread, a dal and a rice.",
+    "pieces_one": "{{count}} piece",
+    "pieces_other": "{{count}} pieces"
   },
   "cart": {
     "title": "Your cart",
@@ -648,7 +692,10 @@
     "title": "Notifications",
     "empty": "No notifications yet.",
     "open": "Open notifications, {{count}} unread",
-    "view": "View"
+    "markAll": "Mark all as read",
+    "unread_one": "{{count}} unread",
+    "unread_other": "{{count}} unread",
+    "new": "New"
   },
   "appShortName": "Narushi Tiffin",
   "bills": {
@@ -710,5 +757,16 @@
       "unavailable": "Ask us on WhatsApp how to pay.",
       "qrAlt": "UPI QR code for {{name}}"
     }
+  },
+  "date": {
+    "previous": "Previous day",
+    "next": "Next day",
+    "today": "Go to today"
+  },
+  "unsaved": {
+    "title": "Save your changes?",
+    "body": "You changed some settings but have not saved them.",
+    "save": "Save",
+    "discard": "Discard changes"
   }
 }

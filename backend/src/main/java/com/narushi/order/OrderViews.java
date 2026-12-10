@@ -1,5 +1,6 @@
 package com.narushi.order;
 
+import com.narushi.catalogue.ItemKind;
 import com.narushi.customer.CustomerService.AddressSnapshot;
 import com.narushi.customer.CustomerService.Contact;
 import java.math.BigDecimal;
@@ -83,8 +84,8 @@ final class OrderViews {
 
     record DishCount(UUID menuItemId, String name, int pairs) {}
 
-    /** {@code pieces} = pairs × set size, for countable bases such as roti. */
-    record BaseCount(UUID menuItemId, String name, int pairs, Integer pieces) {}
+    /** {@code kind} is BREAD or RICE; {@code pieces} = pairs × set size, for countable breads such as roti. */
+    record BaseCount(UUID menuItemId, ItemKind kind, String name, int pairs, Integer pieces) {}
 
     record ExtraCount(UUID menuItemId, String name, int quantity) {}
 
@@ -103,4 +104,6 @@ final class OrderViews {
     record ConfirmAllResult(int confirmed) {}
 
     record DeliverResult(int delivered) {}
+
+    record CancelResult(int cancelled) {}
 }

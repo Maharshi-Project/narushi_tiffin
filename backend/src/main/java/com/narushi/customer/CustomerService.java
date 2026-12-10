@@ -10,9 +10,14 @@ import com.narushi.customer.CustomerViews.AdminCustomerView;
 import com.narushi.customer.CustomerViews.CustomerPart;
 import com.narushi.customer.CustomerViews.MeView;
 import com.narushi.delivery.DeliveryAreaService;
+import com.narushi.notification.NotificationService;
+import com.narushi.notification.NotificationType;
 import java.time.Clock;
+import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -29,6 +34,7 @@ public class CustomerService {
     private final CustomerAddressRepository addresses;
     private final DeliveryAreaService deliveryAreas;
     private final PasswordEncoder passwordEncoder;
+    private final NotificationService notifications;
     private final Clock clock;
 
     CustomerService(
@@ -37,16 +43,18 @@ public class CustomerService {
             CustomerAddressRepository addresses,
             DeliveryAreaService deliveryAreas,
             PasswordEncoder passwordEncoder,
+            NotificationService notifications,
             Clock clock) {
         this.users = users;
         this.customers = customers;
         this.addresses = addresses;
         this.deliveryAreas = deliveryAreas;
         this.passwordEncoder = passwordEncoder;
+        this.notifications = notifications;
         this.clock = clock;
     }
 
-    /** Creates a pending customer with their first address as the default. */
+    /** Creates a pending customer with their first address as the default, and tells the admins. */
     @Transactional
     User register(SignupRequest request) {
         String mobile = MobileNumber.fromField("mobile", request.mobile());
@@ -55,8 +63,13 @@ public class CustomerService {
         }
         User user = users.save(
                 new User(mobile, request.fullName(), passwordEncoder.encode(request.password()), Role.CUSTOMER, false));
-        customers.save(new Customer(user.getId()));
+        Customer customer = customers.saveAndFlush(new Customer(user.getId())); // flush reads back the customer code
         addresses.save(new CustomerAddress(user.getId(), request.address(), true));
+        notifications.notifyAdmins(
+                NotificationType.CUSTOMER_SIGNED_UP,
+                "New signup",
+                user.getFullName() + " (" + customer.getCustomerCode() + ") is waiting for approval.",
+                "/admin/customers");
         return user;
     }
 
@@ -134,6 +147,28 @@ public class CustomerService {
     @Transactional
     void block(UUID customerId, UUID adminId, String note) {
         customer(customerId).block(adminId, note, clock.instant());
+    }
+
+    /** Approves those of the listed customers who are PENDING, each as a single approval; the rest are skipped. */
+    @Transactional
+    int approveMany(Collection<UUID> customerIds, UUID adminId) {
+        Instant now = clock.instant();
+        List<Customer> pending = customers.findAllById(Set.copyOf(customerIds)).stream()
+                .filter(c -> c.getApprovalStatus() == ApprovalStatus.PENDING)
+                .toList();
+        pending.forEach(c -> c.approve(adminId, now));
+        return pending.size();
+    }
+
+    /** Blocks those of the listed customers who are APPROVED, each as a single block; the rest are skipped. */
+    @Transactional
+    int blockMany(Collection<UUID> customerIds, UUID adminId, String note) {
+        Instant now = clock.instant();
+        List<Customer> approved = customers.findAllById(Set.copyOf(customerIds)).stream()
+                .filter(c -> c.getApprovalStatus() == ApprovalStatus.APPROVED)
+                .toList();
+        approved.forEach(c -> c.block(adminId, note, now));
+        return approved.size();
     }
 
     private Customer customer(UUID customerId) {

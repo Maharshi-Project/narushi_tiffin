@@ -58,8 +58,8 @@ abstract class OrderTestSupport extends IntegrationTest {
 
         sabjiId = item("{\"kind\":\"SABJI\",\"name\":\"%s\"}".formatted(unique("Sev Tomato")));
         dalId = item("{\"kind\":\"DAL\",\"name\":\"%s\"}".formatted(unique("Mug Dal")));
-        rotiId = item("{\"kind\":\"BASE\",\"name\":\"%s\",\"setSize\":4}".formatted(unique("Roti")));
-        riceId = item("{\"kind\":\"BASE\",\"name\":\"%s\"}".formatted(unique("Rice")));
+        rotiId = item("{\"kind\":\"BREAD\",\"name\":\"%s\",\"setSize\":4}".formatted(unique("Roti")));
+        riceId = item("{\"kind\":\"RICE\",\"name\":\"%s\"}".formatted(unique("Rice")));
         jamunId = item("{\"kind\":\"EXTRA\",\"name\":\"%s\",\"price\":15}".formatted(unique("Gulab Jamun")));
 
         day = LocalDate.now(IST).plusDays(NEXT_DAY.getAndIncrement());

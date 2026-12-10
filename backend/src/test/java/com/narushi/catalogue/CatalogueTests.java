@@ -13,16 +13,22 @@ import org.junit.jupiter.api.Test;
 class CatalogueTests extends IntegrationTest {
 
     @Test
-    void adminAddsDishesBasesAndExtrasWithTheirOwnFields() throws Exception {
+    void adminAddsDishesBreadsRiceAndExtrasWithTheirOwnFields() throws Exception {
         Session admin = createAdminAndLogin();
         String roti = unique("Roti");
 
         mvc.perform(postJson(admin, "/api/admin/catalogue", """
-                        {"kind":"BASE","name":"%s","description":"Soft phulka","setSize":4}""".formatted(roti)))
+                        {"kind":"BREAD","name":"%s","description":"Soft phulka","setSize":4}""".formatted(roti)))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.kind").value("BASE"))
+                .andExpect(jsonPath("$.kind").value("BREAD"))
                 .andExpect(jsonPath("$.setSize").value(4))
                 .andExpect(jsonPath("$.active").value(true));
+
+        mvc.perform(postJson(admin, "/api/admin/catalogue", """
+                        {"kind":"RICE","name":"%s","description":"With jeera"}""".formatted(unique("Jeera Rice"))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.kind").value("RICE"))
+                .andExpect(jsonPath("$.setSize").isEmpty());
 
         mvc.perform(postJson(admin, "/api/admin/catalogue", """
                         {"kind":"EXTRA","name":"%s","price":15}""".formatted(unique("Gulab Jamun"))))
@@ -51,7 +57,11 @@ class CatalogueTests extends IntegrationTest {
         mvc.perform(postJson(admin, "/api/admin/catalogue", """
                         {"kind":"SABJI","name":"%s","setSize":4}""".formatted(unique("Bhindi"))))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.fields.setSize").value("Only bases have a set size"));
+                .andExpect(jsonPath("$.fields.setSize").value("Only breads have a set size"));
+        mvc.perform(postJson(admin, "/api/admin/catalogue", """
+                        {"kind":"RICE","name":"%s","setSize":2}""".formatted(unique("Pulao"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.setSize").value("Only breads have a set size"));
     }
 
     @Test
@@ -59,12 +69,16 @@ class CatalogueTests extends IntegrationTest {
         Session admin = createAdminAndLogin();
         String name = unique("Puri");
         mvc.perform(postJson(admin, "/api/admin/catalogue", """
-                        {"kind":"BASE","name":"%s","setSize":5}""".formatted(name)))
+                        {"kind":"BREAD","name":"%s","setSize":5}""".formatted(name)))
                 .andExpect(status().isCreated());
         mvc.perform(postJson(admin, "/api/admin/catalogue", """
-                        {"kind":"BASE","name":"%s"}""".formatted(name.toUpperCase())))
+                        {"kind":"BREAD","name":"%s"}""".formatted(name.toUpperCase())))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fields.name").value("There is already an item with this name"));
+        // Another kind may share the name.
+        mvc.perform(postJson(admin, "/api/admin/catalogue", """
+                        {"kind":"RICE","name":"%s"}""".formatted(name)))
+                .andExpect(status().isCreated());
     }
 
     @Test

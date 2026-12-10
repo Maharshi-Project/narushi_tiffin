@@ -1,6 +1,9 @@
 package com.narushi.customer;
 
 import com.narushi.customer.CustomerViews.AdminCustomerView;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.UUID;
@@ -56,6 +59,33 @@ class AdminCustomerController {
             @PathVariable UUID customerId,
             @RequestBody(required = false) DecisionNote body) {
         service.block(customerId, adminId(jwt), body == null ? null : body.note());
+    }
+
+    record BulkApprove(
+            @NotEmpty(message = "Choose at least one customer") @Size(max = 500)
+            List<@NotNull UUID> customerIds) {}
+
+    record BulkBlock(
+            @NotEmpty(message = "Choose at least one customer") @Size(max = 500)
+            List<@NotNull UUID> customerIds,
+
+            @Size(max = 500, message = "Use at most 500 characters")
+            String note) {}
+
+    record ApproveResult(int approved) {}
+
+    record BlockResult(int blocked) {}
+
+    /** Approves the listed customers who are waiting for approval; others are skipped. */
+    @PostMapping("/approve")
+    ApproveResult approveMany(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody BulkApprove body) {
+        return new ApproveResult(service.approveMany(body.customerIds(), adminId(jwt)));
+    }
+
+    /** Blocks the listed customers who are approved; others are skipped. */
+    @PostMapping("/block")
+    BlockResult blockMany(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody BulkBlock body) {
+        return new BlockResult(service.blockMany(body.customerIds(), adminId(jwt), body.note()));
     }
 
     private static UUID adminId(Jwt jwt) {

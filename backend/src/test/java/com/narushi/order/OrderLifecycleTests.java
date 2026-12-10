@@ -15,6 +15,14 @@ class OrderLifecycleTests extends OrderTestSupport {
     @Test
     void customersEditPlacedOrdersUntilTheDeadline() throws Exception {
         String id = placeHalf(1);
+        // Two sev tomato + roti pairs are not a Full: the edit is refused and the order is unchanged.
+        mvc.perform(putJson(
+                        customer, "/api/orders/{id}", draft(List.of(full(sabji, roti, sabji, roti, 1)), List.of()), id))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$['fields']['tiffins[0].pairs[1].dishId']")
+                        .value("Choose a dal from this day's menu"));
+        mvc.perform(getAs(customer, "/api/orders/{id}", id))
+                .andExpect(jsonPath("$.tiffins[0].size").value("HALF"));
         mvc.perform(putJson(
                         customer, "/api/orders/{id}", draft(List.of(full(sabji, roti, dal, rice, 2)), List.of()), id))
                 .andExpect(status().isOk())
@@ -137,7 +145,9 @@ class OrderLifecycleTests extends OrderTestSupport {
                 .andExpect(jsonPath("$.tiffins").value(5))
                 .andExpect(jsonPath("$.full").value(3))
                 .andExpect(jsonPath("$.dishes[0].pairs").value(5)) // sev tomato: 2 + 3
-                .andExpect(jsonPath("$.bases[0].pieces").value(20)) // roti: 5 pairs × 4
+                .andExpect(jsonPath("$.bases[0].kind").value("BREAD"))
+                .andExpect(jsonPath("$.bases[0].pieces").value(20)) // roti: one set per tiffin, 5 × 4
+                .andExpect(jsonPath("$.bases[1].kind").value("RICE"))
                 .andExpect(jsonPath("$.bases[1].pieces").isEmpty()) // rice is not counted in pieces
                 .andExpect(jsonPath("$.extras[0].quantity").value(4));
     }

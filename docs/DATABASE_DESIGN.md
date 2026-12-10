@@ -29,7 +29,7 @@ Use PostgreSQL with Flyway-managed migrations. Spring Boot is the only applicati
 
 ### Catalogue and menus
 
-**`catalogue_items`**: `id`, `kind` (`SABJI`, `DAL`, `BASE`, `EXTRA`), `name`, `description`, `set_size INTEGER NULL` (bases with countable pieces, e.g. Roti 4; NULL otherwise), `price NUMERIC(12,2) NULL` (required for `EXTRA`, NULL otherwise), `is_active`, timestamps. Checks: `price IS NOT NULL` iff `kind = 'EXTRA'`; `set_size` only for `BASE`. Unique `(kind, lower(name))`; `kind` cannot change after creation.
+**`catalogue_items`**: `id`, `kind` (`SABJI`, `DAL`, `BREAD`, `RICE`, `EXTRA`; `BREAD` and `RICE` are the two kinds of base), `name`, `description`, `set_size INTEGER NULL` (breads with countable pieces, e.g. Roti 4; NULL otherwise), `price NUMERIC(12,2) NULL` (required for `EXTRA`, NULL otherwise), `is_active`, timestamps. Checks: `price IS NOT NULL` iff `kind = 'EXTRA'`; `set_size` only for `BREAD`. Unique `(kind, lower(name))`; `kind` cannot change after creation. Migration V7 split the former `BASE` kind: rows with a set size became `BREAD`, the rest `RICE`; orders are unaffected because they snapshot names and set sizes, not kinds.
 
 **`menus`**: `id`, `menu_date DATE UNIQUE`, `status` (`DRAFT`, `PUBLISHED`), `deadline_at`, `closing_at` (check `deadline_at <= closing_at`), `late_orders_enabled`, `tiffin_limit INTEGER NULL` (NULL = no limit), `next_order_seq INTEGER DEFAULT 1` (for order numbers), `published_at` (set iff `PUBLISHED`), `created_by`, timestamps.
 
@@ -41,7 +41,7 @@ Use PostgreSQL with Flyway-managed migrations. Spring Boot is the only applicati
 
 **`order_tiffins`**: `id`, `order_id`, `size` (`HALF`, `FULL`), `quantity CHECK (quantity > 0)`, `standard_price` (snapshot), `unit_price` (tiffin price charged: standard + location charge, or admin's price at confirmation), `price_note NULL` (admin's reason when changed), `line_total`, `sort_order`.
 
-**`order_tiffin_pairs`**: `id`, `order_tiffin_id`, `position` (1 or 2), `dish_menu_item_id`, `base_menu_item_id`, `dish_name`, `base_name`, `base_set_size` (snapshots). A Half has exactly one row, a Full exactly two (enforced by the service; unique `(order_tiffin_id, position)`).
+**`order_tiffin_pairs`**: `id`, `order_tiffin_id`, `position` (1 or 2), `dish_menu_item_id`, `base_menu_item_id`, `dish_name`, `base_name`, `base_set_size` (snapshots). A Half has exactly one row, a Full exactly two (enforced by the service; unique `(order_tiffin_id, position)`). Position 1 is always sabji or dal + bread; position 2 (Full only) is dal + rice (BUSINESS_RULES §4, enforced by the service, not the schema).
 
 **`order_extras`**: `id`, `order_id`, `menu_item_id`, `name`, `unit_price`, `quantity CHECK (quantity > 0)`, `line_total`.
 
@@ -66,7 +66,7 @@ Totals may be cached on finalise for reporting, but the derivation is the source
 
 ### Notifications and settings
 
-**`notifications`**: `id`, `customer_id`, `type` (`ORDER_CONFIRMED`, `ORDER_REJECTED`, `ORDER_CANCELLED`, `CHANGE_APPROVED`, `CHANGE_REJECTED`, `BILL_FINALISED`), `title`, `body`, `link`, `read_at NULL`, `created_at`.
+**`notifications`**: `id`, `user_id` → `users` (a customer or an admin; admin notifications get one row per enabled admin), `type VARCHAR(30)` (to customers: `ORDER_CONFIRMED`, `ORDER_REJECTED`, `ORDER_CANCELLED`, `CHANGE_APPROVED`, `CHANGE_REJECTED`, `BILL_FINALISED`; to admins: `CUSTOMER_SIGNED_UP`, `ORDER_PLACED`, `LATE_ORDER_PLACED`, `ORDER_CANCELLED_BY_CUSTOMER`, `CHANGE_REQUESTED`), `title VARCHAR(120)`, `body VARCHAR(500)`, `link VARCHAR(200)` (a frontend route), `read_at NULL`, `created_at`. Migration V8 renamed `customer_id` to `user_id` and re-pointed it from `customers(user_id)` to `users(id)` (same ids, so existing rows are kept), and widened the type check.
 
 **`app_settings`**: `key` (PK), `value` (text), `updated_by`, `updated_at`; parsed and validated as one typed record by the settings service. Business defaults: default deadline time (10:30), default closing time (12:00), standard Half price (60), standard Full price (80), "orders confirmed by" text (e.g. 11:00), WhatsApp contact number.
 
@@ -79,7 +79,7 @@ Totals may be cached on finalise for reporting, but the derivation is the source
 ## 3. Constraints and indexes
 
 - Unique: `users(mobile)`, `customers(customer_code)`, `refresh_tokens(token_hash)`, `delivery_areas(pincode)`, `menus(menu_date)`, `menu_items(menu_id, catalogue_item_id)`, `orders(order_number)`, `weekly_bills(bill_number)`, `weekly_bills(customer_id, week_start)`.
-- Index `customer_addresses(customer_id)`, `orders(customer_id, created_at DESC)`, `orders(menu_id, status)`, `orders(menu_id, delivery_pincode, status)`, `orders(bill_id)`, `order_tiffins(order_id)`, `order_tiffin_pairs(dish_menu_item_id)`, `order_extras(order_id)`, `order_status_history(order_id, created_at)`, `payments(customer_id, paid_on)`, `payment_allocations(bill_id)`, `notifications(customer_id, read_at, created_at DESC)`.
+- Index `customer_addresses(customer_id)`, `orders(customer_id, created_at DESC)`, `orders(menu_id, status)`, `orders(menu_id, delivery_pincode, status)`, `orders(bill_id)`, `order_tiffins(order_id)`, `order_tiffin_pairs(dish_menu_item_id)`, `order_extras(order_id)`, `order_status_history(order_id, created_at)`, `payments(customer_id, paid_on)`, `payment_allocations(bill_id)`, `notifications(user_id, read_at, created_at DESC)`.
 - Check positive quantities and non-negative money (except adjustment amounts).
 
 ## 4. Capacity accounting
@@ -93,7 +93,7 @@ The same lock serialises order-number allocation (`menus.next_order_seq`). `LATE
 
 ## 5. Kitchen summary
 
-Group `CONFIRMED` + `DELIVERED` orders of a menu: tiffin counts by size; pairs per dish and per base (Σ quantity over pair rows); pieces per countable base (pairs × `base_set_size`); extras by quantity.
+Group `CONFIRMED` + `DELIVERED` orders of a menu: tiffin counts by size; pairs per dish and per base (Σ quantity over pair rows), each base marked `BREAD` or `RICE` from its catalogue item; pieces per countable bread (pairs × `base_set_size`); extras by quantity.
 
 ## 6. Time-based transitions
 
@@ -101,11 +101,11 @@ Expiry (end of menu date → `EXPIRED`) and change-request lapse (closing time �
 
 ## 7. Transactional service operations
 
-1. `placeOrder`: caller approved; menu published; now < closing time; deadline decides `PLACED`/`LATE_PLACED`; pincode served; pairs valid; items available; limits (for `PLACED`); prices; idempotency; order number.
+1. `placeOrder`: caller approved; menu published; now < closing time; deadline decides `PLACED`/`LATE_PLACED`; pincode served; pairs valid (position 1 sabji/dal + bread, position 2 dal + rice); items available; limits (for `PLACED`); prices; idempotency; order number.
 2. `editOrder` / `cancelOrder` (customer): only for own unconfirmed orders within the rules; edit re-checks limits.
 3. `requestChange` / `decideChangeRequest`: one pending request per order; approval applies the edit atomically with limit checks.
 4. `confirmOrder` (with optional price changes) / `confirmAllPlaced` / `rejectOrder`: admin only; `LATE_PLACED` confirmation re-checks limits; creates notification.
 5. `markDelivered` (single, by pincode, all): attaches the order to the customer's open bill for its week (creating it if needed).
-6. `cancelByAdmin`: releases limits; detaches from an open bill or creates an `ORDER_CANCELLED` adjustment on a finalised bill.
+6. `cancelByAdmin`: releases limits; detaches from an open bill or creates an `ORDER_CANCELLED` adjustment on a finalised bill. The bulk form (`cancelMany`, one menu, one reason) cancels only the listed `CONFIRMED` orders of that menu in one transaction, taking per-customer billing locks in the same order as bulk delivery (customer id, then order number).
 7. `finaliseBill`: freezes the bill; pulls in any negative balance from the customer's earlier finalised bills with a `CARRIED_FORWARD` adjustment pair; creates notification.
 8. `recordPayment`: refuses amounts above total outstanding; allocates oldest bill first; all in one transaction.

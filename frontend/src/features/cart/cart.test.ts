@@ -68,14 +68,14 @@ describe('cart', () => {
     updateCart((c) => addTiffin(c, day, [sabjiRoti]))
     reloadCartForTests()
     updateCart((c) => c)
-    expect(JSON.parse(localStorage.getItem('nt-cart-v1')!).menus[day].tiffins).toHaveLength(1)
+    expect(JSON.parse(localStorage.getItem('nt-cart-v2')!).menus[day].tiffins).toHaveLength(1)
 
     localStorage.setItem(
-      'nt-cart-v1',
+      'nt-cart-v2',
       JSON.stringify({ menus: { [day]: { tiffins: [{ pairs: [1, 2, 3], quantity: 1 }] } } }),
     )
     reloadCartForTests()
     updateCart((c) => c)
-    expect(JSON.parse(localStorage.getItem('nt-cart-v1')!).menus).toEqual({})
+    expect(JSON.parse(localStorage.getItem('nt-cart-v2')!).menus).toEqual({})
   })
 })

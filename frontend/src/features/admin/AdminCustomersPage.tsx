@@ -1,11 +1,14 @@
-import { MessageCircle, Phone } from 'lucide-react'
+import { Check, MessageCircle, Phone } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Alert } from '@/components/ui/Alert'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
+import { ChoiceButton } from '@/components/ui/ChoiceButton'
+import { Modal } from '@/components/ui/Modal'
 import { PageHeader } from '@/components/ui/PageHeader'
+import { TextField } from '@/components/ui/TextField'
 import { formatMobile } from '@/lib/mobile'
 import { cn } from '@/lib/utils'
 import type { ApprovalStatus } from '../auth/api'
@@ -15,6 +18,7 @@ import {
   type TemporaryPassword,
   useAdminCustomers,
   useDecideCustomer,
+  useDecideMany,
   useResetPassword,
 } from './api'
 import { TemporaryPasswordNotice } from './TemporaryPasswordNotice'
@@ -43,7 +47,47 @@ const actionsFor: Record<
   BLOCKED: [{ decision: 'approve', label: 'admin.unblock', needsNote: false }],
 }
 
-function CustomerCard({ customer }: { customer: AdminCustomer }) {
+/** A 44px tap target drawn as a checkbox (a native one is too small to tap reliably). */
+function SelectBox({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean
+  onChange: (value: boolean) => void
+  label: string
+}) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className="-m-2 inline-flex size-11 shrink-0 items-center justify-center rounded-lg"
+    >
+      <span
+        aria-hidden
+        className={cn(
+          'inline-flex size-6 items-center justify-center rounded-md border-2',
+          checked ? 'border-primary bg-primary text-surface' : 'border-border bg-surface',
+        )}
+      >
+        {checked && <Check className="size-4" strokeWidth={3} />}
+      </span>
+    </button>
+  )
+}
+
+function CustomerCard({
+  customer,
+  selected,
+  onSelect,
+}: {
+  customer: AdminCustomer
+  selected?: boolean
+  onSelect?: (value: boolean) => void
+}) {
   const { t } = useTranslation()
   const decide = useDecideCustomer()
   const reset = useResetPassword()
@@ -64,10 +108,25 @@ function CustomerCard({ customer }: { customer: AdminCustomer }) {
     )
 
   return (
-    <Card className="space-y-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-semibold">{customer.fullName}</h2>
-        <span className="text-muted text-sm">{customer.customerCode}</span>
+    <Card
+      role="article"
+      aria-labelledby={`customer-${customer.id}`}
+      className={cn('space-y-3', selected && 'border-primary')}
+    >
+      <div className="flex items-start gap-3">
+        {onSelect && (
+          <SelectBox
+            checked={!!selected}
+            onChange={onSelect}
+            label={t('admin.select', { name: customer.fullName })}
+          />
+        )}
+        <div className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-2">
+          <h2 id={`customer-${customer.id}`} className="font-semiwide text-lg font-bold">
+            {customer.fullName}
+          </h2>
+          <span className="text-muted text-sm">{customer.customerCode}</span>
+        </div>
       </div>
       <p className="text-muted text-sm">
         {t('admin.signedUp', { date: dateFormat.format(new Date(customer.signedUpAt)) })}
@@ -167,10 +226,146 @@ function CustomerCard({ customer }: { customer: AdminCustomer }) {
   )
 }
 
+function matches(c: AdminCustomer, query: string) {
+  const q = query.trim().toLowerCase()
+  if (!q) return true
+  const digits = q.replace(/\D/g, '')
+  return (
+    c.fullName.toLowerCase().includes(q) ||
+    c.customerCode.toLowerCase().includes(q) ||
+    (digits.length > 0 && c.mobile.includes(digits)) ||
+    (!!c.defaultAddress && c.defaultAddress.pincode.includes(q))
+  )
+}
+
+/** Approve (pending) or block (approved) many customers after a check. */
+function BulkDecision({
+  decision,
+  customers,
+  onDone,
+  label,
+}: {
+  decision: 'approve' | 'block'
+  customers: AdminCustomer[]
+  /** Called with how many customers the server changed. */
+  onDone: (changed: number) => void
+  label: string
+}) {
+  const { t } = useTranslation()
+  const decide = useDecideMany()
+  const [open, setOpen] = useState(false)
+  const [note, setNote] = useState('')
+  const count = customers.length
+  const newPincodes = customers.filter((c) => c.defaultAddress && !c.defaultAddress.pincodeServed)
+  return (
+    <>
+      <Button
+        variant={decision === 'approve' ? 'primary' : 'danger'}
+        disabled={count === 0}
+        onClick={() => setOpen(true)}
+      >
+        {label}
+      </Button>
+      {decide.isError && <Alert tone="error">{t('genericError')}</Alert>}
+      {open && (
+        <Modal
+          title={
+            decision === 'approve'
+              ? t('admin.approveTitle', { count })
+              : t('admin.blockTitle', { count })
+          }
+          onClose={() => setOpen(false)}
+          actions={
+            <>
+              <Button variant="secondary" onClick={() => setOpen(false)}>
+                {t('admin.cancel')}
+              </Button>
+              <Button
+                variant={decision === 'approve' ? 'primary' : 'danger'}
+                busy={decide.isPending}
+                onClick={() =>
+                  decide.mutate(
+                    { decision, customerIds: customers.map((c) => c.id), note },
+                    {
+                      onSettled: () => setOpen(false),
+                      onSuccess: (data) => {
+                        setNote('')
+                        onDone(data.approved ?? data.blocked ?? 0)
+                      },
+                    },
+                  )
+                }
+              >
+                {decision === 'approve' ? t('admin.approve') : t('admin.block')}
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-3">
+            <p>{decision === 'approve' ? t('admin.approveBody') : t('admin.blockBody')}</p>
+            <ul className="list-disc pl-5">
+              {customers.map((c) => (
+                <li key={c.id}>
+                  {c.fullName} <span className="text-muted">{c.customerCode}</span>
+                </li>
+              ))}
+            </ul>
+            {decision === 'approve' && newPincodes.length > 0 && (
+              <Alert>{t('admin.newPincodes', { count: newPincodes.length })}</Alert>
+            )}
+            {decision === 'block' && (
+              <>
+                <label htmlFor="bulk-note" className="block font-medium">
+                  {t('admin.noteLabel')}
+                </label>
+                <textarea
+                  id="bulk-note"
+                  value={note}
+                  maxLength={500}
+                  onChange={(e) => setNote(e.target.value)}
+                  className="border-border bg-surface min-h-20 w-full rounded-xl border p-3"
+                />
+              </>
+            )}
+          </div>
+        </Modal>
+      )}
+    </>
+  )
+}
+
 export function AdminCustomersPage() {
   const { t } = useTranslation()
   const [status, setStatus] = useState<ApprovalStatus>('PENDING')
+  const [query, setQuery] = useState('')
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [notice, setNotice] = useState<string | null>(null)
+  const approvedDone = (count: number) => {
+    setSelected(new Set())
+    setNotice(t('admin.approvedCount', { count }))
+  }
+  const blockedDone = (count: number) => {
+    setSelected(new Set())
+    setNotice(t('admin.blockedCount', { count }))
+  }
   const customers = useAdminCustomers(status)
+  const shown = customers.data?.filter((c) => matches(c, query)) ?? []
+  const selectable = status === 'PENDING' || status === 'APPROVED'
+  const picked = shown.filter((c) => selected.has(c.id))
+  const allPicked = shown.length > 0 && picked.length === shown.length
+
+  const toggle = (id: string, value: boolean) =>
+    setSelected((s) => {
+      const next = new Set(s)
+      if (value) next.add(id)
+      else next.delete(id)
+      return next
+    })
+  const changeStatus = (s: ApprovalStatus) => {
+    setStatus(s)
+    setSelected(new Set())
+    setNotice(null)
+  }
 
   return (
     <section>
@@ -181,26 +376,91 @@ export function AdminCustomersPage() {
         className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4"
       >
         {statuses.map((s) => (
-          <button
+          <ChoiceButton
             key={s}
-            type="button"
-            aria-pressed={status === s}
-            onClick={() => setStatus(s)}
-            className={cn(
-              'min-h-11 rounded-xl border px-2 text-sm font-medium',
-              status === s ? 'border-primary bg-primary text-surface' : 'border-border bg-surface',
-            )}
+            selected={status === s}
+            className="text-center"
+            onClick={() => changeStatus(s)}
           >
-            {t(`approval.${s}`)}
-          </button>
+            {t(`admin.statusFilter.${s}`)}
+          </ChoiceButton>
         ))}
       </div>
+      <div className="mb-4">
+        <TextField
+          type="search"
+          label={t('admin.search')}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </div>
+      {selectable && shown.length > 0 && (
+        <div className="mb-4 space-y-2">
+          {/* "Select all" appears once one customer is ticked, so the list stays quiet until then. */}
+          {picked.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="inline-flex items-center gap-2">
+                <SelectBox
+                  checked={allPicked}
+                  onChange={(v) => setSelected(v ? new Set(shown.map((c) => c.id)) : new Set())}
+                  label={t('admin.selectAll')}
+                />
+                <span aria-hidden className="font-medium">
+                  {t('admin.selectAll')}
+                </span>
+              </span>
+              <span className="text-muted text-sm">
+                {t('admin.selected', { count: picked.length })}
+              </span>
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {status === 'PENDING' && picked.length > 0 && (
+              <BulkDecision
+                decision="approve"
+                customers={picked}
+                onDone={approvedDone}
+                label={t('admin.approveSelected', { count: picked.length })}
+              />
+            )}
+            {status === 'PENDING' && picked.length === 0 && (
+              <BulkDecision
+                decision="approve"
+                customers={shown}
+                onDone={approvedDone}
+                label={t('admin.approveAll', { count: shown.length })}
+              />
+            )}
+            {status === 'APPROVED' && picked.length > 0 && (
+              <BulkDecision
+                decision="block"
+                customers={picked}
+                onDone={blockedDone}
+                label={t('admin.blockSelected', { count: picked.length })}
+              />
+            )}
+          </div>
+        </div>
+      )}
+      {notice && (
+        <div className="mb-4">
+          <Alert tone="success">{notice}</Alert>
+        </div>
+      )}
       {customers.isPending && <p className="text-muted">{t('loading')}</p>}
       {customers.isError && <Alert tone="error">{t('genericError')}</Alert>}
       {customers.data?.length === 0 && <p className="text-muted">{t('admin.empty')}</p>}
+      {!!customers.data?.length && shown.length === 0 && (
+        <p className="text-muted">{t('admin.noMatch')}</p>
+      )}
       <div className="space-y-3">
-        {customers.data?.map((customer) => (
-          <CustomerCard key={customer.id} customer={customer} />
+        {shown.map((customer) => (
+          <CustomerCard
+            key={customer.id}
+            customer={customer}
+            selected={selected.has(customer.id)}
+            onSelect={selectable ? (v) => toggle(customer.id, v) : undefined}
+          />
         ))}
       </div>
     </section>

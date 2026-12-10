@@ -13,7 +13,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** The catalogue of dishes, bases and extras (BUSINESS_RULES §3). Items are switched off, never deleted. */
+/** The catalogue of dishes, breads, rice and extras (BUSINESS_RULES §3). Items are switched off, never deleted. */
 @Service
 public class CatalogueService {
 
@@ -80,8 +80,8 @@ public class CatalogueService {
             throw ApiException.invalidField("name", "There is already an item with this name");
         }
         Integer setSize = request.setSize();
-        if (setSize != null && kind != ItemKind.BASE) {
-            throw ApiException.invalidField("setSize", "Only bases have a set size");
+        if (setSize != null && kind != ItemKind.BREAD) {
+            throw ApiException.invalidField("setSize", "Only breads have a set size");
         }
         BigDecimal price = request.price();
         if (kind == ItemKind.EXTRA && price == null) {

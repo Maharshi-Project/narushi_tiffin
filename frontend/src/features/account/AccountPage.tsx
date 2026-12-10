@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate } from 'react-router'
+import { Link } from 'react-router'
 import { Button } from '@/components/ui/Button'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { formatMobile } from '@/lib/mobile'
@@ -9,7 +9,6 @@ import { ApprovalStatusCard } from './ApprovalStatusCard'
 
 export function AccountPage() {
   const { t } = useTranslation()
-  const navigate = useNavigate()
   const { data: me } = useMe()
   const logout = useLogout()
   if (!me) return null
@@ -34,9 +33,7 @@ export function AccountPage() {
           variant="secondary"
           width="full"
           busy={logout.isPending}
-          onClick={() =>
-            logout.mutate(undefined, { onSettled: () => navigate('/', { replace: true }) })
-          }
+          onClick={() => logout.mutate()}
         >
           {t('nav.logout')}
         </Button>

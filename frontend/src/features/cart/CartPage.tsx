@@ -122,7 +122,7 @@ export function CartPage() {
       {dates.length === 0 ? (
         <div className="space-y-3">
           <p className="text-muted">{t('cart.empty')}</p>
-          <Link to="/" className={buttonVariants({ variant: 'secondary' })}>
+          <Link to="/menu" className={buttonVariants({ variant: 'secondary' })}>
             {t('cart.browse')}
           </Link>
         </div>

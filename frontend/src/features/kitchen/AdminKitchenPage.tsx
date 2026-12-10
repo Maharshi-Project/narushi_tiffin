@@ -1,11 +1,10 @@
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import { Alert } from '@/components/ui/Alert'
-import { Card } from '@/components/ui/Card'
 import { PageHeader } from '@/components/ui/PageHeader'
-import { TextField } from '@/components/ui/TextField'
+import { DateStepper } from '@/components/ui/DateStepper'
 import { ApiError } from '@/lib/api-client'
-import { businessToday, formatMoney } from '@/lib/format'
+import { businessToday } from '@/lib/format'
 import { useKitchenSummary } from '../orders/api'
 import { KitchenCounts } from './KitchenCounts'
 
@@ -20,12 +19,13 @@ export function AdminKitchenPage() {
   return (
     <section>
       <PageHeader title={t('admin.kitchen.title')} intro={t('admin.kitchen.intro')} />
-      <div className="mb-6 max-w-60">
-        <TextField
-          type="date"
+      <div className="mb-6 max-w-md">
+        <DateStepper
           label={t('admin.orders.date')}
           value={date}
-          onChange={(e) => e.target.value && setParams({ date: e.target.value })}
+          onChange={(d) => setParams({ date: d }, { replace: true })}
+          previousLabel={t('admin.orders.previousDay')}
+          nextLabel={t('admin.orders.nextDay')}
         />
       </div>
       {summary.isPending && <p className="text-muted">{t('loading')}</p>}
@@ -35,12 +35,7 @@ export function AdminKitchenPage() {
         (summary.data.orders === 0 ? (
           <p className="text-muted">{t('admin.kitchen.empty')}</p>
         ) : (
-          <Card className="space-y-4">
-            <KitchenCounts summary={summary.data} />
-            <p className="text-muted">
-              {t('admin.kitchen.value')}: <strong>{formatMoney(summary.data.value)}</strong>
-            </p>
-          </Card>
+          <KitchenCounts summary={summary.data} />
         ))}
     </section>
   )

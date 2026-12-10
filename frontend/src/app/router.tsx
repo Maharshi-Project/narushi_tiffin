@@ -4,6 +4,7 @@ import { AdminLayout } from '@/features/admin/AdminLayout'
 import { BillPage } from '@/features/billing/BillPage'
 import { MyBillsPage } from '@/features/billing/MyBillsPage'
 import { ChangePasswordPage } from '@/features/auth/ChangePasswordPage'
+import { AuthLayout } from '@/features/auth/AuthLayout'
 import { RequireAuth } from '@/features/auth/guards'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { SignupPage } from '@/features/auth/SignupPage'
@@ -13,17 +14,26 @@ import { CheckoutPage } from '@/features/orders/CheckoutPage'
 import { MyOrdersPage } from '@/features/orders/MyOrdersPage'
 import { OrderEditPage } from '@/features/orders/OrderEditPage'
 import { OrderPage } from '@/features/orders/OrderPage'
+import { HomePage } from '@/features/home/HomePage'
+import { MenuHomePage } from '@/features/home/MenuHomePage'
 import { MenuPage } from '@/features/menu/MenuPage'
 import { AppLayout } from './AppLayout'
-import { HomePage } from './HomePage'
 import { NotFoundPage } from './NotFoundPage'
 
 // Route map: docs/ARCHITECTURE.md §4. Feature routes are added with their milestones.
 export const router = createBrowserRouter([
   {
+    element: <AuthLayout />,
+    children: [
+      { path: 'login', element: <LoginPage /> },
+      { path: 'signup', element: <SignupPage /> },
+    ],
+  },
+  {
     element: <AppLayout />,
     children: [
       { index: true, element: <HomePage /> },
+      { path: 'menu', element: <MenuHomePage /> },
       { path: 'menu/:date', element: <MenuPage /> },
       { path: 'cart', element: <CartPage /> },
       {
@@ -90,8 +100,6 @@ export const router = createBrowserRouter([
           </RequireAuth>
         ),
       },
-      { path: 'login', element: <LoginPage /> },
-      { path: 'signup', element: <SignupPage /> },
       {
         path: 'change-password',
         element: (
@@ -209,11 +217,7 @@ export const router = createBrowserRouter([
             Component: m.AdminSettingsPage,
           })),
       },
-      {
-        path: 'team',
-        lazy: () =>
-          import('@/features/admin/AdminTeamPage').then((m) => ({ Component: m.AdminTeamPage })),
-      },
+      { path: 'notifications', element: <NotificationsPage /> },
       { path: 'account', element: <AccountPage /> },
     ],
   },

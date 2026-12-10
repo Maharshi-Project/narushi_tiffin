@@ -85,9 +85,7 @@ class SecurityConfig {
                                 "/api/orders/**",
                                 "/api/orders",
                                 "/api/bills/**",
-                                "/api/bills",
-                                "/api/notifications/**",
-                                "/api/notifications")
+                                "/api/bills")
                         .hasRole(Role.CUSTOMER.name())
                         .anyRequest()
                         .authenticated());

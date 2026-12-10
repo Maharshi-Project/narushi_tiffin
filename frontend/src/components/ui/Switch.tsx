@@ -40,7 +40,11 @@ export function Switch({
           )}
         />
       </span>
-      <span>{checked ? onText : offText}</span>
+      {/* Both texts share one grid cell, so the switch keeps the width of the longer one and nothing beside it moves. */}
+      <span className="grid text-left">
+        <span className={cn('col-start-1 row-start-1', !checked && 'invisible')}>{onText}</span>
+        <span className={cn('col-start-1 row-start-1', checked && 'invisible')}>{offText}</span>
+      </span>
     </button>
   )
 }

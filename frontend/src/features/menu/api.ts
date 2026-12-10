@@ -18,6 +18,7 @@ export type PublicDish = {
 }
 export type PublicBase = {
   id: string
+  kind: 'BREAD' | 'RICE'
   name: string
   description: string | null
   setSize: number | null

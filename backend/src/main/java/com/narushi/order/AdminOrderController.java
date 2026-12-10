@@ -1,12 +1,14 @@
 package com.narushi.order;
 
 import com.narushi.order.OrderRequests.CancelInput;
+import com.narushi.order.OrderRequests.CancelMany;
 import com.narushi.order.OrderRequests.Confirm;
 import com.narushi.order.OrderRequests.ConfirmAll;
 import com.narushi.order.OrderRequests.DeliverMany;
 import com.narushi.order.OrderRequests.Reason;
 import com.narushi.order.OrderViews.AdminChangeRequestView;
 import com.narushi.order.OrderViews.AdminOrderView;
+import com.narushi.order.OrderViews.CancelResult;
 import com.narushi.order.OrderViews.ConfirmAllPreview;
 import com.narushi.order.OrderViews.ConfirmAllResult;
 import com.narushi.order.OrderViews.DeliverResult;
@@ -84,6 +86,15 @@ class AdminOrderController {
             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @Valid @RequestBody DeliverMany body) {
         return new DeliverResult(service.deliverMany(date, admin(jwt), body.orderIds()));
+    }
+
+    /** Cancels the listed confirmed orders of this menu with one reason; other orders are ignored. */
+    @PostMapping("/api/admin/menus/{date}/cancel")
+    CancelResult cancelMany(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @Valid @RequestBody CancelMany body) {
+        return new CancelResult(service.cancelMany(date, admin(jwt), body.orderIds(), body.reason()));
     }
 
     @GetMapping("/api/admin/menus/{date}/confirm-all")

@@ -44,8 +44,8 @@ class CapacityTests extends OrderTestSupport {
     @Test
     void dishAndExtraLimitsCountPairsAndQuantities() throws Exception {
         publishMenu(null, 3, 2, true);
-        // A Full with sev tomato twice uses two sev tomato pairs per tiffin.
-        place(customer, draft(List.of(full(sabji, roti, sabji, rice, 1)), List.of(extra(jamun, 2))))
+        // Two Full tiffins with sev tomato use two of the three sev tomato pairs.
+        place(customer, draft(List.of(full(sabji, roti, dal, rice, 2)), List.of(extra(jamun, 2))))
                 .andExpect(status().isCreated());
         publicMenu()
                 .andExpect(jsonPath("$.dishes[0].soldOut").value(false))

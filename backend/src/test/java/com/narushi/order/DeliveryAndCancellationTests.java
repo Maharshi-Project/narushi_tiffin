@@ -1,12 +1,16 @@
 package com.narushi.order;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
+import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 
 class DeliveryAndCancellationTests extends BillingTestSupport {
@@ -112,6 +116,89 @@ class DeliveryAndCancellationTests extends BillingTestSupport {
     }
 
     @Test
+    void cancelManyCancelsOnlyTheListedConfirmedOrdersOfThatDay() throws Exception {
+        Session other = approvedCustomer(PINCODE);
+        String otherAddress = JsonPath.read(body(mvc.perform(getAs(other, "/api/me/addresses"))), "$[0].id");
+        LocalDate firstDay = day;
+        String a = placeHalf(1);
+        String b = JsonPath.read(
+                body(place(
+                                other,
+                                "{\"addressId\":\"%s\",\"tiffins\":[%s],\"extras\":[]}"
+                                        .formatted(otherAddress, half(sabji, roti, 2)))
+                        .andExpect(status().isCreated())),
+                "$.id");
+        String placed = placeHalf(1); // not confirmed: ignored
+        confirm(a);
+        confirm(b);
+        // Kept with a pending cancellation request, which lapses like a single admin cancel.
+        mvc.perform(postJson(customer, "/api/orders/{id}/change-requests", "{\"kind\":\"CANCEL\"}", a))
+                .andExpect(status().isCreated());
+        useDay(firstDay.plusDays(1));
+        String nextDay = placeHalf(1); // confirmed, but on another day: ignored
+        confirm(nextDay);
+
+        mvc.perform(postJson(
+                        admin,
+                        "/api/admin/menus/{date}/cancel",
+                        "{\"orderIds\":[\"%s\",\"%s\",\"%s\",\"%s\"],\"reason\":\"Gas cylinder ran out\"}"
+                                .formatted(a, b, placed, nextDay),
+                        firstDay))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cancelled").value(2));
+
+        mvc.perform(getAs(customer, "/api/orders/{id}", a))
+                .andExpect(jsonPath("$.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.cancelReason").value("Gas cylinder ran out"))
+                .andExpect(jsonPath("$.changeRequest.status").value("LAPSED"));
+        mvc.perform(getAs(other, "/api/orders/{id}", b))
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+        // Unconfirmed (and by now expired, as its day has passed): not touched.
+        mvc.perform(getAs(customer, "/api/orders/{id}", placed))
+                .andExpect(jsonPath("$.status").value(not("CANCELLED")));
+        mvc.perform(getAs(customer, "/api/orders/{id}", nextDay))
+                .andExpect(jsonPath("$.status").value("CONFIRMED"));
+        mvc.perform(getAs(admin, "/api/admin/orders/{id}", b))
+                .andExpect(jsonPath("$.history[-1:].newStatus").value(hasItem("CANCELLED")));
+
+        mvc.perform(getAs(customer, "/api/notifications"))
+                .andExpect(jsonPath("$.items[?(@.type == 'ORDER_CANCELLED')]", hasSize(1)))
+                .andExpect(jsonPath("$.items[?(@.type == 'ORDER_CANCELLED')].body")
+                        .value(hasItem(containsString("Reason: Gas cylinder ran out"))));
+        mvc.perform(getAs(other, "/api/notifications"))
+                .andExpect(jsonPath("$.items[?(@.type == 'ORDER_CANCELLED')]", hasSize(1)));
+
+        // Cancelling them again changes nothing.
+        mvc.perform(postJson(
+                        admin,
+                        "/api/admin/menus/{date}/cancel",
+                        "{\"orderIds\":[\"%s\",\"%s\"],\"reason\":\"Again\"}".formatted(a, b),
+                        firstDay))
+                .andExpect(jsonPath("$.cancelled").value(0));
+    }
+
+    @Test
+    void cancelManyNeedsAReasonAndOrders() throws Exception {
+        String id = placeHalf(1);
+        confirm(id);
+        mvc.perform(postJson(
+                        admin,
+                        "/api/admin/menus/{date}/cancel",
+                        "{\"orderIds\":[\"%s\"],\"reason\":\" \"}".formatted(id),
+                        day))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.reason").value("Enter a reason the customer will see"));
+        mvc.perform(postJson(admin, "/api/admin/menus/{date}/cancel", "{\"orderIds\":[\"%s\"]}".formatted(id), day))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.reason").value("Enter a reason the customer will see"));
+        mvc.perform(postJson(admin, "/api/admin/menus/{date}/cancel", "{\"orderIds\":[],\"reason\":\"x\"}", day))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.orderIds").exists());
+        mvc.perform(getAs(customer, "/api/orders/{id}", id))
+                .andExpect(jsonPath("$.status").value("CONFIRMED"));
+    }
+
+    @Test
     void theDashboardWarnsAboutConfirmedOrdersNobodyDelivered() throws Exception {
         String id = placeHalf(1);
         confirm(id);
@@ -127,6 +214,12 @@ class DeliveryAndCancellationTests extends BillingTestSupport {
         String id = placeHalf(1);
         mvc.perform(postAs(customer, "/api/admin/orders/{id}/deliver", id)).andExpect(status().isForbidden());
         mvc.perform(postJson(customer, "/api/admin/orders/{id}/cancel", "{\"reason\":\"x\"}", id))
+                .andExpect(status().isForbidden());
+        mvc.perform(postJson(
+                        customer,
+                        "/api/admin/menus/{date}/cancel",
+                        "{\"orderIds\":[\"%s\"],\"reason\":\"x\"}".formatted(id),
+                        day))
                 .andExpect(status().isForbidden());
     }
 }

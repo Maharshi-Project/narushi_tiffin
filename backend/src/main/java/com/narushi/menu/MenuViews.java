@@ -60,7 +60,8 @@ final class MenuViews {
 
     record PublicDish(UUID id, ItemKind kind, String name, String description, boolean soldOut) {}
 
-    record PublicBase(UUID id, String name, String description, Integer setSize, boolean soldOut) {}
+    /** A bread (may have a set size) or a rice. */
+    record PublicBase(UUID id, ItemKind kind, String name, String description, Integer setSize, boolean soldOut) {}
 
     record PublicExtra(UUID id, String name, String description, BigDecimal price, boolean soldOut) {}
 

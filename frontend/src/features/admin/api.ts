@@ -40,16 +40,30 @@ export function useDecideCustomer() {
   })
 }
 
+/** Approves pending or blocks approved customers in one go; the server skips anyone in another state. */
+export function useDecideMany() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      decision,
+      customerIds,
+      note,
+    }: {
+      decision: 'approve' | 'block'
+      customerIds: string[]
+      note?: string
+    }) =>
+      apiFetch<{ approved?: number; blocked?: number }>(`/api/admin/customers/${decision}`, {
+        method: 'POST',
+        body: decision === 'approve' ? { customerIds } : { customerIds, note: note || null },
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin', 'customers'] }),
+  })
+}
+
 export function useResetPassword() {
   return useMutation({
     mutationFn: (userId: string) =>
       apiFetch<TemporaryPassword>(`/api/admin/users/${userId}/reset-password`, { method: 'POST' }),
-  })
-}
-
-export function useCreateAdmin() {
-  return useMutation({
-    mutationFn: (input: { fullName: string; mobile: string }) =>
-      apiFetch<TemporaryPassword>('/api/admin/admins', { method: 'POST', body: input }),
   })
 }

@@ -13,7 +13,13 @@ import { TextField } from '@/components/ui/TextField'
 import { ApiError } from '@/lib/api-client'
 import { optionalWholeNumber, timeText, toNumberOrNull } from '@/lib/form-fields'
 import { addDays, businessToday, formatDayLong, formatDayShort, formatMoney } from '@/lib/format'
-import { type CatalogueItem, type ItemKind, itemKinds, useCatalogue } from '../catalogue/api'
+import {
+  type CatalogueItem,
+  type ItemKind,
+  isBase,
+  itemKinds,
+  useCatalogue,
+} from '../catalogue/api'
 import { useSettings } from '../settings/api'
 import {
   type AdminMenu,
@@ -157,7 +163,7 @@ function MenuBuilder({
       tiffinLimit: toNumberOrNull(draft.tiffinLimit),
       items: draft.rows.map((r) => ({
         catalogueItemId: r.catalogueItemId,
-        itemLimit: r.kind === 'BASE' ? null : toNumberOrNull(r.itemLimit),
+        itemLimit: isBase(r.kind) ? null : toNumberOrNull(r.itemLimit),
         available: r.available,
       })),
     }
@@ -368,7 +374,7 @@ function MenuBuilder({
                         <span className="text-muted">{formatMoney(row.price)}</span>
                       )}
                       {row.inUse && <Badge tone="success">{t('admin.menus.inUse')}</Badge>}
-                      {row.kind !== 'BASE' && row.menuItemId && (row.held > 0 || row.itemLimit) && (
+                      {!isBase(row.kind) && row.menuItemId && (row.held > 0 || row.itemLimit) && (
                         <span className="text-muted">
                           {row.itemLimit
                             ? t('admin.menus.held', { held: row.held, limit: row.itemLimit })
@@ -390,7 +396,7 @@ function MenuBuilder({
                 </div>
                 {rowError && <p className="text-danger text-sm">{rowError}</p>}
                 <div className="flex flex-wrap items-end justify-between gap-2">
-                  {row.kind !== 'BASE' ? (
+                  {!isBase(row.kind) ? (
                     <div className="w-40">
                       <TextField
                         label={

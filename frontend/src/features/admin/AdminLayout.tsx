@@ -1,4 +1,5 @@
 import {
+  Bell,
   ChefHat,
   ClipboardList,
   HandCoins,
@@ -9,13 +10,14 @@ import {
   MapPin,
   NotebookText,
   Settings,
-  ShieldCheck,
   Users,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { AccountLink, type PanelLink, SidePanelLayout } from '@/components/layout/SidePanelLayout'
+import { TopBarIcon } from '@/components/layout/TopBarIcon'
 import { formatMobile } from '@/lib/mobile'
 import { useMe } from '../auth/api'
+import { useInbox } from '../notifications/api'
 import { useChangeRequests } from '../orders/api'
 
 /** The admin area: sections in the side panel, the admin's own account pinned at the bottom. */
@@ -23,6 +25,7 @@ export function AdminLayout() {
   const { t } = useTranslation()
   const { data: me } = useMe()
   const pending = useChangeRequests().data?.length ?? 0
+  const unread = useInbox(true).data?.unread ?? 0
 
   const links: PanelLink[] = [
     { to: '/admin', label: t('nav.dashboard'), icon: <LayoutDashboard />, end: true },
@@ -45,7 +48,6 @@ export function AdminLayout() {
     { to: '/admin/customers', label: t('nav.customers'), icon: <Users /> },
     { to: '/admin/delivery-areas', label: t('nav.deliveryAreas'), icon: <MapPin /> },
     { to: '/admin/settings', label: t('nav.settings'), icon: <Settings /> },
-    { to: '/admin/team', label: t('nav.team'), icon: <ShieldCheck /> },
   ]
 
   return (
@@ -55,6 +57,14 @@ export function AdminLayout() {
       homeTo="/admin"
       links={links}
       wide
+      topBarExtra={
+        <TopBarIcon
+          to="/admin/notifications"
+          label={t('nav.notifications')}
+          count={unread}
+          icon={<Bell aria-hidden />}
+        />
+      }
       footer={
         me && (
           <AccountLink to="/admin/account" name={me.fullName} detail={formatMobile(me.mobile)} />

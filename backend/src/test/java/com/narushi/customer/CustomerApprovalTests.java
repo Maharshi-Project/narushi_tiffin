@@ -9,6 +9,7 @@ import com.narushi.IntegrationTest;
 import com.narushi.delivery.DeliveryArea;
 import com.narushi.delivery.DeliveryAreaRepository;
 import java.math.BigDecimal;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -69,6 +70,86 @@ class CustomerApprovalTests extends IntegrationTest {
         mvc.perform(postAs(admin, "/api/admin/customers/{id}/approve", id)).andExpect(status().isNoContent());
         mvc.perform(getAs(customer, "/api/me"))
                 .andExpect(jsonPath("$.customer.approvalStatus").value("APPROVED"));
+    }
+
+    @Test
+    void bulkApproveApprovesOnlyPendingCustomers() throws Exception {
+        Session admin = createAdminAndLogin();
+        Session pending1 = signupCustomer();
+        Session pending2 = signupCustomer();
+        Session rejected = signupCustomer();
+        Session blocked = signupCustomer();
+        mvc.perform(postAs(admin, "/api/admin/customers/{id}/reject", userId(rejected)))
+                .andExpect(status().isNoContent());
+        mvc.perform(postAs(admin, "/api/admin/customers/{id}/approve", userId(blocked)))
+                .andExpect(status().isNoContent());
+        mvc.perform(postAs(admin, "/api/admin/customers/{id}/block", userId(blocked)))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(postJson(admin, "/api/admin/customers/approve", """
+                        {"customerIds":["%s","%s","%s","%s","%s"]}""".formatted(
+                        userId(pending1), userId(pending2), userId(rejected), userId(blocked), UUID.randomUUID())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.approved").value(2));
+
+        mvc.perform(getAs(pending1, "/api/me"))
+                .andExpect(jsonPath("$.customer.approvalStatus").value("APPROVED"));
+        mvc.perform(getAs(pending2, "/api/me"))
+                .andExpect(jsonPath("$.customer.approvalStatus").value("APPROVED"));
+        mvc.perform(getAs(rejected, "/api/me"))
+                .andExpect(jsonPath("$.customer.approvalStatus").value("REJECTED"));
+        mvc.perform(getAs(blocked, "/api/me"))
+                .andExpect(jsonPath("$.customer.approvalStatus").value("BLOCKED"));
+
+        mvc.perform(postJson(admin, "/api/admin/customers/approve", "{\"customerIds\":[]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.customerIds").exists());
+    }
+
+    @Test
+    void bulkBlockBlocksOnlyApprovedCustomersWithTheNote() throws Exception {
+        Session admin = createAdminAndLogin();
+        Session approved1 = signupCustomer();
+        Session approved2 = signupCustomer();
+        Session pending = signupCustomer();
+        for (Session s : java.util.List.of(approved1, approved2)) {
+            mvc.perform(postAs(admin, "/api/admin/customers/{id}/approve", userId(s)))
+                    .andExpect(status().isNoContent());
+        }
+
+        mvc.perform(postJson(admin, "/api/admin/customers/block", """
+                        {"customerIds":["%s","%s","%s"],"note":"Unpaid for 3 weeks"}""".formatted(
+                                userId(approved1), userId(approved2), userId(pending))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.blocked").value(2));
+
+        mvc.perform(getAs(approved1, "/api/me"))
+                .andExpect(jsonPath("$.customer.approvalStatus").value("BLOCKED"))
+                .andExpect(jsonPath("$.customer.approvalNote").value("Unpaid for 3 weeks"));
+        mvc.perform(getAs(approved2, "/api/me"))
+                .andExpect(jsonPath("$.customer.approvalStatus").value("BLOCKED"));
+        mvc.perform(getAs(pending, "/api/me"))
+                .andExpect(jsonPath("$.customer.approvalStatus").value("PENDING"));
+
+        // The note is optional; blocking again skips those already blocked.
+        mvc.perform(postJson(admin, "/api/admin/customers/block", """
+                        {"customerIds":["%s"]}""".formatted(userId(approved1))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.blocked").value(0));
+        mvc.perform(postJson(admin, "/api/admin/customers/block", """
+                        {"customerIds":["%s"],"note":"%s"}""".formatted(userId(pending), "x".repeat(501))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.note").exists());
+    }
+
+    @Test
+    void onlyAdminsDecideInBulk() throws Exception {
+        Session customer = signupCustomer();
+        String body = "{\"customerIds\":[\"%s\"]}".formatted(userId(customer));
+        mvc.perform(postJson(customer, "/api/admin/customers/approve", body)).andExpect(status().isForbidden());
+        mvc.perform(postJson(customer, "/api/admin/customers/block", body)).andExpect(status().isForbidden());
+        mvc.perform(getAs(customer, "/api/me"))
+                .andExpect(jsonPath("$.customer.approvalStatus").value("PENDING"));
     }
 
     @Test

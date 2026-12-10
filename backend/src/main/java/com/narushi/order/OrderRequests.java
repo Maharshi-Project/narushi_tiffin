@@ -5,6 +5,7 @@ import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
@@ -46,6 +47,15 @@ final class OrderRequests {
 
     /** Admin cancellation always needs a reason the customer will see (BUSINESS_RULES §7). */
     record CancelInput(
+            @NotBlank(message = "Enter a reason the customer will see")
+            @Size(max = 500, message = "Use at most 500 characters")
+            String reason) {}
+
+    /** Bulk admin cancellation of a day's confirmed orders, with one reason the customers will see. */
+    record CancelMany(
+            @NotEmpty(message = "Choose at least one order") @Size(max = 2000)
+            List<@NotNull UUID> orderIds,
+
             @NotBlank(message = "Enter a reason the customer will see")
             @Size(max = 500, message = "Use at most 500 characters")
             String reason) {}

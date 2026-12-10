@@ -42,6 +42,16 @@ export const formatDayLong = (isoDate: string) => longDay.format(parseDay(isoDat
 /** "Thu, 10 Dec" */
 export const formatDayShort = (isoDate: string) => shortDay.format(parseDay(isoDate))
 
+const dayWithYear = new Intl.DateTimeFormat('en-IN', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+})
+/** "Thu, 10 Dec 2026" */
+export const formatDayWithYear = (isoDate: string) => dayWithYear.format(parseDay(isoDate))
+
 const time = new Intl.DateTimeFormat('en-IN', {
   hour: 'numeric',
   minute: '2-digit',

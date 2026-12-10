@@ -2,13 +2,17 @@ package com.narushi.order;
 
 import com.narushi.common.ApiException;
 import com.narushi.common.BusinessClock;
+import com.narushi.common.Texts;
 import com.narushi.customer.CustomerService;
 import com.narushi.menu.MenuService;
 import com.narushi.menu.OrderableMenu;
+import com.narushi.notification.NotificationService;
+import com.narushi.notification.NotificationType;
 import com.narushi.order.OrderRequests.ChangeRequestInput;
 import com.narushi.order.OrderRequests.PlaceOrder;
 import com.narushi.order.OrderViews.OrderView;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -33,6 +37,7 @@ class CustomerOrderService {
     private final OrderCapacity capacity;
     private final OrderViewMapper views;
     private final OrderSweeper sweeper;
+    private final NotificationService notifications;
     private final BusinessClock clock;
 
     CustomerOrderService(
@@ -45,6 +50,7 @@ class CustomerOrderService {
             OrderCapacity capacity,
             OrderViewMapper views,
             OrderSweeper sweeper,
+            NotificationService notifications,
             BusinessClock clock) {
         this.orders = orders;
         this.changeRequests = changeRequests;
@@ -55,6 +61,7 @@ class CustomerOrderService {
         this.capacity = capacity;
         this.views = views;
         this.sweeper = sweeper;
+        this.notifications = notifications;
         this.clock = clock;
     }
 
@@ -89,6 +96,7 @@ class CustomerOrderService {
         order.apply(priced, request.order().note());
         orders.save(order);
         history.save(new OrderStatusHistory(order.getId(), null, status, customerId, null, now));
+        notifyAdminsOfNewOrder(order, menu, priced.demand().tiffins());
         return views.view(order, menu, null, now);
     }
 
@@ -143,6 +151,12 @@ class CustomerOrderService {
         order.cancel(customerId, null, now);
         history.save(new OrderStatusHistory(
                 order.getId(), from, OrderStatus.CANCELLED, customerId, "Cancelled by the customer", now));
+        LocalDate date = menus.orderableById(order.getMenuId()).date();
+        notifications.notifyAdmins(
+                NotificationType.ORDER_CANCELLED_BY_CUSTOMER,
+                "Order " + order.getOrderNumber() + " cancelled",
+                fullName(customerId) + " cancelled their order for " + Texts.day(date) + ".",
+                ordersLink(date) + "&show=CLOSED");
         return views.view(order, now);
     }
 
@@ -182,7 +196,40 @@ class CustomerOrderService {
                 customerId,
                 input.kind() == ChangeRequestKind.EDIT ? "Change requested" : "Cancellation requested",
                 now));
+        notifications.notifyAdmins(
+                NotificationType.CHANGE_REQUESTED,
+                "Change request for " + order.getOrderNumber(),
+                fullName(customerId) + " asked to " + (input.kind() == ChangeRequestKind.EDIT ? "change" : "cancel")
+                        + " their order for " + Texts.day(menu.date()) + ".",
+                "/admin/change-requests");
         return views.view(order, now);
+    }
+
+    /** BUSINESS_RULES §12: every order waits for an admin, so all admins hear about it. */
+    private void notifyAdminsOfNewOrder(CustomerOrder order, OrderableMenu menu, int tiffins) {
+        String day = Texts.day(menu.date());
+        String name = fullName(order.getCustomerId());
+        if (order.getStatus() == OrderStatus.LATE_PLACED) {
+            notifications.notifyAdmins(
+                    NotificationType.LATE_ORDER_PLACED,
+                    "Late order " + order.getOrderNumber(),
+                    name + " ordered after the deadline for " + day + ". Confirm or reject it.",
+                    ordersLink(menu.date()));
+        } else {
+            notifications.notifyAdmins(
+                    NotificationType.ORDER_PLACED,
+                    "New order " + order.getOrderNumber(),
+                    name + ": " + tiffins + (tiffins == 1 ? " tiffin" : " tiffins") + " for " + day + ".",
+                    ordersLink(menu.date()));
+        }
+    }
+
+    private String fullName(UUID customerId) {
+        return customers.contacts(List.of(customerId)).get(customerId).fullName();
+    }
+
+    private static String ordersLink(LocalDate date) {
+        return "/admin/orders?date=" + date;
     }
 
     private CustomerOrder own(UUID customerId, UUID orderId) {
